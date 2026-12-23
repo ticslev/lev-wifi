@@ -34,6 +34,37 @@ const ESQUEMA = [
     detalle TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS eventos_correo ON eventos (correo, cuando)`,
+  // Claves extra que TI aprueba cuando un estudiante llegó al límite.
+  `CREATE TABLE IF NOT EXISTS extras (
+    id INTEGER PRIMARY KEY,
+    correo TEXT NOT NULL,
+    cuando TEXT NOT NULL,
+    actor TEXT,
+    motivo TEXT
+  )`,
+  // Estudiantes a los que TI les quitó el acceso al portal.
+  `CREATE TABLE IF NOT EXISTS bloqueos (
+    correo TEXT PRIMARY KEY,
+    cuando TEXT NOT NULL,
+    actor TEXT,
+    motivo TEXT
+  )`,
+  // Equipos que se han conectado con cada clave del portal (lo informa Mist).
+  `CREATE TABLE IF NOT EXISTS dispositivos (
+    mac TEXT NOT NULL,
+    clave_id TEXT NOT NULL,
+    correo TEXT NOT NULL,
+    nombre TEXT,
+    fabricante TEXT,
+    modelo TEXT,
+    familia TEXT,
+    so TEXT,
+    ap TEXT,
+    primera TEXT NOT NULL,
+    ultima TEXT NOT NULL,
+    PRIMARY KEY (mac, clave_id)
+  )`,
+  `CREATE INDEX IF NOT EXISTS dispositivos_correo ON dispositivos (correo, ultima)`,
 ];
 
 let listo = null;

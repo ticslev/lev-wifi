@@ -15,6 +15,7 @@ import { apiAdmin } from './admin.js';
 import { apiYo, apiMiClave } from './estudiante.js';
 import { iniciar, volverDeGoogle, salir, sesionActual } from './auth.js';
 import { asegurarEsquema } from './db.js';
+import { tareaProgramada } from './sincronizar.js';
 import { CABECERAS_BASE, json, error, html, nonceNuevo, redirigir } from './util.js';
 
 function textoPlano(texto, estado) {
@@ -92,6 +93,10 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return consola(request, env, url);
     return portal(request, env, url);
+  },
+  // Cron Triggers (ver "triggers" en wrangler.jsonc).
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(tareaProgramada(event, env).catch((e) => console.error('Tarea programada', event.cron, e)));
   },
 };
 

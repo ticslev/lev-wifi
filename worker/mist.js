@@ -127,3 +127,11 @@ export async function listarClientes(env, idsPrueba) {
   const todos = await listarTodosClientes(env);
   return todos.filter((c) => c.ssid === env.MIST_SSID && c.psk_id && idsPrueba.has(c.psk_id));
 }
+
+// Access points del sitio: MAC → nombre (para mostrar «AP_BACHI_P2_02»).
+export async function nombresDeAps(env) {
+  const aps = await listarTodo(env, `${sitio(env)}/stats/devices?type=ap`);
+  const nombres = {};
+  for (const ap of aps) if (ap && ap.mac) nombres[String(ap.mac).toLowerCase()] = ap.name || ap.mac;
+  return nombres;
+}

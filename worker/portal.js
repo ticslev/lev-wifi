@@ -175,7 +175,9 @@ Continuar con Google</a>
     if (!datos.permitido) {
       $('sinPermiso').textContent = datos.motivo === 'nivel'
         ? 'Tu curso todavía no puede registrar dispositivos en la red. Si crees que es un error, acércate al área de TI.'
-        : 'Tu cuenta no aparece en el listado de estudiantes. Acércate al área de TI para que te registren.';
+        : datos.motivo === 'bloqueado'
+          ? 'Tu acceso a la red está suspendido. Acércate al área de TI.'
+          : 'Tu cuenta no aparece en el listado de estudiantes. Acércate al área de TI para que te registren.';
       ver('sinPermiso', true); ver('sinClave', false); ver('conClave', false); ver('nueva', false);
       return;
     }

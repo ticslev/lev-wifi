@@ -14,12 +14,42 @@ El proyecto se construye por fases:
 |---|---|---|
 | 1. Prueba de claves | Herramienta interna para crear claves en Mist por API y comprobar VLAN, límite de dispositivos y revocación. | Lista (en `/admin/`) |
 | **2. Portal del estudiante** | Inicio de sesión con Google, curso según el listado importado, clave personal con rol y VLAN del curso. | **Esta versión** |
-| 3. Consola y automatización | Fichas, dispositivos, alertas, promoción de año y revocación por retiro (D1, cron y webhooks de Mist). | Pendiente |
+| **3. Consola y automatización** | Ficha del estudiante, acciones de TI, registro de equipos y revocación por retiro. | **Esta versión** |
+| 4. Portal nuevo | Diseño del mockup: QR, mis dispositivos, guías, solicitudes a TI, política de uso. | Pendiente |
 
 La fase 1 existe para responder una pregunta antes de construir lo demás:
 **¿las claves creadas por API funcionan con la suscripción actual de Mist,
 sin comprar Access Assurance?** Si la respuesta es sí, el resto es software
 propio.
+
+---
+
+## Fase 3: consola de TI (`/admin/`)
+
+La consola tiene tres pestañas:
+
+- **Estudiantes**: buscador (por nombre, correo o curso, sin importar tildes) y
+  ficha de cada estudiante con su curso, rol y VLAN, la clave activa (se puede
+  ver), cuántas claves nuevas lleva, los **equipos que usaron su clave** (MAC,
+  marca, modelo, sistema, último AP, primera y última vez) y su actividad.
+  Acciones:
+  - **Generar clave (TI)**: crea o reemplaza su clave y la muestra para
+    entregársela. No cuenta para su límite.
+  - **Dar 1 clave extra**: le suma una clave nueva al límite de los 90 días.
+  - **Revocar clave**: la borra en Mist; sus equipos se desconectan.
+  - **Bloquear / Desbloquear acceso**: revoca su clave y le impide generar otra.
+- **Listado**: importación del Excel. Si hay cuentas con clave que ya no están
+  en el listado (retiros), avisa y permite revocarlas al momento.
+- **Claves y pruebas**: la herramienta de la fase 1 y la tabla de claves.
+
+### Tareas automáticas (Cron Triggers)
+
+- **Cada 15 minutos**: lee de Mist los clientes conectados y guarda en D1 qué
+  equipos usan cada clave del portal (solo esas). El botón «Actualizar
+  equipos desde Mist» hace lo mismo al momento.
+- **Cada hora**: revoca las claves de quienes ya no están en el listado (12 por
+  ejecución, para no pasar los límites del plan gratuito) y borra los
+  registros de equipos con más de 180 días.
 
 ---
 

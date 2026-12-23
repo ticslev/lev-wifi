@@ -63,6 +63,27 @@ input[type=file]{padding:8px 10px;min-height:44px}
 table.cursos{min-width:560px}
 td.nohab{color:var(--suave)}
 ul.rechazos{margin:8px 0 0;padding-left:20px;font-size:14px}
+nav.pestanas{display:flex;flex-wrap:wrap;gap:8px}
+nav.pestanas button{min-height:44px;font-weight:600}
+nav.pestanas button[aria-pressed=true]{background:var(--morado-osc);color:#fff;border-color:var(--morado-osc)}
+ul.resultados{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.resultados button{width:100%;display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;text-align:left;font-weight:500;border-color:#e3d9fb;min-height:52px;padding:8px 14px}
+ul.resultados b{font-weight:700;color:var(--morado-osc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;background:#efe7ff;color:var(--morado-osc);font-size:13px;font-weight:600}
+.chip.ok{background:#dff5f2;color:#0f5e57}.chip.mal{background:#fdecea;color:var(--rojo)}.chip.gris{background:#eee;color:#444}
+.cuadros{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:16px 0}
+.cuadro{border:1px solid #e3d9fb;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.cuadro span{font-size:13px;color:var(--suave)}.cuadro strong{font-size:20px}
+.acciones-ficha{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.acciones-ficha button{min-height:44px;padding:0 16px}
+.cuadro strong.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;word-break:break-all}
+.grupo{display:flex;flex-direction:column;gap:20px}
+.grupo.oculto{display:none}
+h3{margin:0;font-size:20px}
+h4{margin:18px 0 8px;font-size:15px}
+ul.eventos{list-style:none;margin:0;padding:0;font-size:14px;display:flex;flex-direction:column;gap:6px}
+ul.eventos li span{color:var(--suave);margin-right:8px}
 </style>
 </head>
 <body>
@@ -70,6 +91,22 @@ ul.rechazos{margin:8px 0 0;padding-left:20px;font-size:14px}
 <main>
 <section id="estado" class="aviso oculto"></section>
 
+<nav class="pestanas" aria-label="Secciones de la consola">
+<button type="button" data-grupo="grupoFicha" aria-pressed="true">Estudiantes</button>
+<button type="button" data-grupo="grupoListado" aria-pressed="false">Listado</button>
+<button type="button" data-grupo="grupoClaves" aria-pressed="false">Claves y pruebas</button>
+</nav>
+
+<div id="grupoFicha" class="grupo">
+<section>
+<div class="fila"><h2>Buscar estudiante</h2><button id="sincronizar" type="button">Actualizar equipos desde Mist</button></div>
+<label class="buscar"><span class="sr">Buscar estudiante</span><input id="buscarEst" type="search" placeholder="Nombre, correo o curso (p. ej. «andrade» o «2do bgu honestos»)" autocomplete="off"></label>
+<ul id="resultados" class="resultados"></ul>
+</section>
+<section id="ficha" class="oculto" aria-live="polite"></section>
+</div>
+
+<div id="grupoListado" class="grupo oculto">
 <section>
 <div class="fila"><h2>Listado de estudiantes</h2><span id="ultimaImportacion" class="vacio"></span></div>
 <p class="vacio">Sube el Excel con las columnas <b>NIVEL</b>, <b>PARALELO_NOMBRE</b>, <b>ESTUDIANTE</b> y <b>CORREO</b> (o un CSV con las mismas columnas). Reemplaza el listado completo. Con él, el portal sabe el curso de cada estudiante y arma el rol y la VLAN que se envían a Mist.</p>
@@ -82,8 +119,11 @@ ul.rechazos{margin:8px 0 0;padding-left:20px;font-size:14px}
 <p id="totales" class="totales"></p>
 <div class="tabla"><table class="cursos"><thead><tr><th>Curso</th><th>Rol en Mist</th><th>VLAN</th><th>Estudiantes</th><th>Con clave</th></tr></thead><tbody id="cursos"></tbody></table></div>
 </div>
+<div id="retiros" class="nueva oculto"><p id="retirosTexto"></p><button id="revocarRetiros" type="button">Revocar sus claves ahora</button></div>
 </section>
+</div>
 
+<div id="grupoClaves" class="grupo oculto">
 <section>
 <h2>1. Crear una clave de prueba</h2>
 <p class="vacio">Se crea en Mist para la red <b id="ssid">—</b> con un nombre que empieza por «prueba-». Solo esas claves se pueden borrar desde aquí. Usa VLANs reales para comprobar que el FortiGate aplica el perfil correcto.</p>
@@ -134,6 +174,7 @@ ul.rechazos{margin:8px 0 0;padding-left:20px;font-size:14px}
 <li>Anota si Mist muestra fabricante, modelo y sistema de cada equipo.</li>
 </ol>
 </section>
+</div>
 </main>
 <script nonce="${nonce}">
 (function(){
@@ -451,16 +492,202 @@ ul.rechazos{margin:8px 0 0;padding-left:20px;font-size:14px}
         });
         caja.appendChild(ul);
       }
-      if (r.fueraDelListadoConClave) {
-        var p = document.createElement('p');
-        p.textContent = r.fueraDelListadoConClave + ' cuentas con clave activa ya no están en el listado.';
-        caja.appendChild(p);
-      }
+      mostrarRetiros(r.fueraDelListadoConClave || 0);
       caja.className = 'nueva';
       pintarResumen(r.resumen);
       ev.target.reset();
     }).catch(function(e){ mostrarError(e.message); })
       .then(function(){ b.disabled = false; });
+  });
+
+  // ---------- Pestañas ----------
+  var botonesGrupo = document.querySelectorAll('nav.pestanas button');
+  Array.prototype.forEach.call(botonesGrupo, function(b){
+    b.addEventListener('click', function(){
+      Array.prototype.forEach.call(botonesGrupo, function(x){
+        var activo = x === b;
+        x.setAttribute('aria-pressed', String(activo));
+        $(x.getAttribute('data-grupo')).classList.toggle('oculto', !activo);
+      });
+    });
+  });
+
+  // ---------- Ficha del estudiante ----------
+  function el(tag, clase, texto){
+    var e = document.createElement(tag);
+    if (clase) e.className = clase;
+    if (texto != null) e.textContent = String(texto);
+    return e;
+  }
+  function fechaIso(t){
+    if (!t) return '—';
+    return new Date(t).toLocaleString('es-EC', { dateStyle: 'short', timeStyle: 'short' });
+  }
+  function tabla(encabezados, filas){
+    var caja = el('div', 'tabla'), t = el('table'), th = el('thead'), tr = el('tr'), tb = el('tbody');
+    t.style.minWidth = '760px';
+    encabezados.forEach(function(h){ tr.appendChild(el('th', null, h)); });
+    th.appendChild(tr); t.appendChild(th);
+    filas.forEach(function(f){
+      var r = el('tr');
+      f.forEach(function(v){ var td = el('td', null, v == null || v === '' ? '—' : v); r.appendChild(td); });
+      tb.appendChild(r);
+    });
+    t.appendChild(tb); caja.appendChild(t);
+    return caja;
+  }
+  var ACCIONES_EVENTO = {
+    'clave-primera': 'Generó su primera clave', 'clave-nueva': 'Generó una clave nueva', 'clave-revocada': 'Clave revocada',
+    'clave-extra': 'TI le dio una clave extra', 'bloqueo': 'TI bloqueó su acceso', 'desbloqueo': 'TI desbloqueó su acceso',
+    'error-crear': 'Error al crear la clave', 'error-revocar': 'Error al revocar la clave'
+  };
+
+  var temporizador = null, fichaActual = null;
+  $('buscarEst').addEventListener('input', function(e){
+    clearTimeout(temporizador);
+    var q = e.target.value;
+    temporizador = setTimeout(function(){ buscar(q); }, 250);
+  });
+
+  function buscar(q){
+    var ul = $('resultados');
+    if (q.trim().length < 2) { ul.textContent = ''; return; }
+    pedir('GET', '/admin/api/buscar?q=' + encodeURIComponent(q)).then(function(lista){
+      ul.textContent = '';
+      if (!lista.length) { ul.appendChild(el('li', 'vacio', 'No hay estudiantes que coincidan.')); return; }
+      lista.forEach(function(x){
+        var li = el('li'), b = el('button');
+        b.type = 'button';
+        var izq = el('span'); izq.appendChild(el('b', null, x.nombre)); izq.appendChild(document.createTextNode(' · ' + x.correo));
+        var estado = x.bloqueado ? 'Bloqueado' : (!x.habilitado ? 'Nivel no habilitado' : (x.conClave ? 'Con clave' : 'Sin clave'));
+        b.appendChild(izq); b.appendChild(el('span', 'vacio', x.curso + ' · ' + estado));
+        b.addEventListener('click', function(){ abrirFicha(x.correo); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+    }).catch(function(e){ mostrarError(e.message); });
+  }
+
+  function abrirFicha(correo, conFrase){
+    fichaActual = correo;
+    return pedir('GET', '/admin/api/ficha?correo=' + encodeURIComponent(correo) + (conFrase ? '&frase=1' : ''))
+      .then(function(f){ limpiarError(); pintarFicha(f); })
+      .catch(function(e){ mostrarError(e.message); });
+  }
+
+  function accion(nombre, pregunta, confirmar){
+    var motivo = '';
+    if (pregunta) {
+      motivo = window.prompt(pregunta, '');
+      if (motivo === null) return;
+    } else if (confirmar && !window.confirm(confirmar)) return;
+    pedir('POST', '/admin/api/ficha', { correo: fichaActual, accion: nombre, motivo: motivo }).then(function(r){
+      return abrirFicha(fichaActual).then(function(){
+        var aviso = el('div', 'nueva', r.mensaje);
+        if (r.frase) { var s = el('strong', null, r.frase); aviso.appendChild(s); }
+        $('ficha').insertBefore(aviso, $('ficha').children[1] || null);
+      });
+    }).catch(function(e){ mostrarError(e.message); });
+  }
+
+  function pintarFicha(f){
+    var c = $('ficha'); c.textContent = ''; c.className = '';
+    var cab = el('div');
+    cab.appendChild(el('h3', null, f.nombreListado || f.nombre));
+    cab.appendChild(el('div', 'vacio', f.correo + (f.claveActiva && f.claveActiva.nombreMist ? ' · en Mist: ' + f.claveActiva.nombreMist : '')));
+    var chips = el('div', 'chips');
+    if (f.curso) chips.appendChild(el('span', 'chip', f.curso));
+    if (f.rol) chips.appendChild(el('span', 'chip', 'Rol ' + f.rol));
+    if (f.vlan != null) chips.appendChild(el('span', 'chip', 'VLAN ' + f.vlan));
+    var estado = f.bloqueo ? ['Bloqueado', 'mal'] : (f.motivo === 'no-listado' ? ['No está en el listado', 'mal'] : (f.motivo === 'nivel' ? ['Nivel no habilitado', 'gris'] : (f.claveActiva ? ['Clave activa', 'ok'] : ['Sin clave', 'gris'])));
+    chips.appendChild(el('span', 'chip ' + estado[1], estado[0]));
+    cab.appendChild(chips);
+    c.appendChild(cab);
+    if (f.bloqueo) c.appendChild(el('p', 'vacio', 'Bloqueado el ' + fechaIso(f.bloqueo.cuando) + ' por ' + (f.bloqueo.actor || 'TI') + (f.bloqueo.motivo ? ': ' + f.bloqueo.motivo : '')));
+
+    var cuadros = el('div', 'cuadros');
+    var c1 = el('div', 'cuadro'); c1.appendChild(el('span', null, 'Clave activa'));
+    if (f.claveActiva) {
+      c1.appendChild(el('strong', 'mono', f.claveActiva.frase || '••••••••••'));
+      c1.appendChild(el('span', null, 'Desde ' + fechaIso(f.claveActiva.creada)));
+      if (!f.claveActiva.frase) {
+        var ver = el('button', 'enlace', 'Ver la clave'); ver.type = 'button';
+        ver.addEventListener('click', function(){ abrirFicha(f.correo, true); });
+        c1.appendChild(ver);
+      }
+    } else c1.appendChild(el('strong', null, 'Ninguna'));
+    var conectados = f.equipos.filter(function(d){ return d.conectado && d.claveActual; }).length;
+    var c2 = el('div', 'cuadro'); c2.appendChild(el('span', null, 'Claves nuevas (90 días)'));
+    c2.appendChild(el('strong', null, f.usadas + ' de ' + f.limite));
+    c2.appendChild(el('span', null, f.extras ? 'Incluye ' + f.extras + ' extra(s) dada(s) por TI' : 'Sin claves extra'));
+    var c3 = el('div', 'cuadro'); c3.appendChild(el('span', null, 'Equipos conectados ahora'));
+    c3.appendChild(el('strong', null, conectados + ' de ' + f.maxDispositivos));
+    c3.appendChild(el('span', null, f.equipos.length + ' equipo(s) registrados en total'));
+    cuadros.appendChild(c1); cuadros.appendChild(c2); cuadros.appendChild(c3);
+    c.appendChild(cuadros);
+
+    var acc = el('div', 'acciones-ficha');
+    function boton(texto, clase, fn){ var b = el('button', clase, texto); b.type = 'button'; b.addEventListener('click', fn); acc.appendChild(b); }
+    if (f.permitido) boton(f.claveActiva ? 'Generar clave nueva (TI)' : 'Generar clave (TI)', 'primario', function(){
+      accion('generar', null, f.claveActiva ? 'Se reemplazará su clave actual y sus equipos se desconectarán. ¿Continuar?' : null);
+    });
+    if (!f.bloqueo) boton('Dar 1 clave extra', null, function(){ accion('extra', 'Motivo de la clave extra (opcional):'); });
+    if (f.claveActiva) boton('Revocar clave', 'peligro', function(){ accion('revocar', 'Motivo de la revocación (opcional). Sus equipos se desconectarán:'); });
+    if (f.bloqueo) boton('Desbloquear acceso', null, function(){ accion('desbloquear', null, '¿Desbloquear el acceso al portal?'); });
+    else boton('Bloquear acceso', 'peligro', function(){ accion('bloquear', 'Motivo del bloqueo. Se revoca su clave y no podrá generar otra:'); });
+    c.appendChild(acc);
+
+    c.appendChild(el('h4', null, 'Equipos que usaron su clave'));
+    if (f.equipos.length) {
+      c.appendChild(tabla(['Nombre del equipo', 'Equipo', 'MAC', 'Último AP', 'Primera vez', 'Última vez', 'Clave'],
+        f.equipos.map(function(d){
+          return [d.nombre, [d.fabricante, d.modelo || d.familia, d.so].filter(Boolean).join(' · '), formatoMac(d.mac), d.ap,
+            fechaIso(d.primera), d.conectado ? 'Conectado ahora' : fechaIso(d.ultima), d.claveActual ? 'Actual' : 'Anterior'];
+        })));
+    } else c.appendChild(el('p', 'vacio', 'Todavía no hay equipos registrados. Mist los informa cada 15 minutos.'));
+
+    c.appendChild(el('h4', null, 'Historial de claves'));
+    if (f.claves.length) {
+      c.appendChild(tabla(['Creada', 'Motivo', 'Nombre en Mist', 'Rol', 'VLAN', 'Estado'],
+        f.claves.map(function(k){
+          return [fechaIso(k.creada), k.motivo, k.nombreMist, k.rol, k.vlan,
+            k.activa ? 'Activa' : 'Revocada el ' + fechaIso(k.revocada) + (k.motivoRevocacion ? ': ' + k.motivoRevocacion : '')];
+        })));
+    } else c.appendChild(el('p', 'vacio', 'Todavía no ha generado claves.'));
+
+    c.appendChild(el('h4', null, 'Actividad'));
+    var ul = el('ul', 'eventos');
+    if (!f.eventos.length) ul.appendChild(el('li', 'vacio', 'Sin actividad registrada.'));
+    f.eventos.forEach(function(ev){
+      var li = el('li'); li.appendChild(el('span', null, fechaIso(ev.cuando)));
+      var quien = ev.actor && ev.actor !== f.correo ? ' (' + ev.actor + ')' : '';
+      var det = ev.detalle && ev.detalle.motivo ? ': ' + ev.detalle.motivo : '';
+      li.appendChild(document.createTextNode((ACCIONES_EVENTO[ev.accion] || ev.accion) + det + quien));
+      ul.appendChild(li);
+    });
+    c.appendChild(ul);
+    c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('sincronizar').addEventListener('click', function(){
+    var b = this; b.disabled = true;
+    pedir('POST', '/admin/api/sincronizar').then(function(r){
+      limpiarError();
+      b.textContent = 'Equipos actualizados (' + r.equipos + ')';
+      if (fichaActual) abrirFicha(fichaActual);
+    }).catch(function(e){ mostrarError(e.message); }).then(function(){ b.disabled = false; });
+  });
+
+  function mostrarRetiros(n){
+    $('retiros').className = n ? 'nueva' : 'nueva oculto';
+    $('retirosTexto').textContent = n + ' cuenta(s) con clave activa ya no están en el listado. El sistema las revoca solo cada hora; también puedes hacerlo ahora.';
+  }
+  $('revocarRetiros').addEventListener('click', function(){
+    var b = this; b.disabled = true;
+    pedir('POST', '/admin/api/retiros').then(function(r){
+      limpiarError();
+      $('retirosTexto').textContent = r.revocadas + ' clave(s) revocada(s).' + (r.pendientes ? ' Quedan ' + r.pendientes + ': vuelve a pulsar el botón.' : '') + (r.errores.length ? ' ' + r.errores.length + ' con error.' : '');
+      if (!r.pendientes) b.classList.add('oculto');
+    }).catch(function(e){ mostrarError(e.message); }).then(function(){ b.disabled = false; });
   });
 
   cargarEstudiantes().catch(function(e){ mostrarError(e.message); });

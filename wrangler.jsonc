@@ -17,6 +17,11 @@
     }
   ],
 
+  // Tareas programadas (worker/sincronizar.js):
+  //   cada 15 min: equipos que usan cada clave (según Mist)
+  //   cada hora:   revocar claves de quienes salieron del listado
+  "triggers": { "crons": ["*/15 * * * *", "0 * * * *"] },
+
   // Las variables y secretos se configuran en el panel de Cloudflare
   // (Worker → Settings → Variables and Secrets). keep_vars evita que
   // un despliegue nuevo las borre.

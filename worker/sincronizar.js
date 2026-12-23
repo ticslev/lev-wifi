@@ -1,0 +1,71 @@
+// Tareas programadas (Cron Triggers de Cloudflare).
+//
+//   cada 15 minutos → guarda qué equipos están usando cada clave del portal
+//                      (MAC, fabricante, modelo, sistema, AP), según Mist.
+//   cada hora       → revoca las claves de quienes ya no están en el listado
+//                      y borra los registros de equipos de más de 180 días.
+
+import { asegurarEsquema, ejecutar, registrarEvento } from './db.js';
+import { faltantes, listarTodosClientes, nombresDeAps } from './mist.js';
+import { revocarRetirados } from './claves.js';
+
+const DIAS_RETENCION = 180;
+
+export async function sincronizarEquipos(env) {
+  const [clientes, aps] = await Promise.all([listarTodosClientes(env), nombresDeAps(env).catch(() => ({}))]);
+  const filas = clientes
+    .filter((c) => c && c.psk_id && c.mac)
+    .map((c) => ({
+      mac: String(c.mac).toLowerCase(),
+      clave: c.psk_id,
+      nombre: c.hostname || null,
+      fabricante: c.manufacture || null,
+      modelo: c.model || null,
+      familia: c.family || null,
+      so: c.os || null,
+      ap: c.ap_mac ? (aps[String(c.ap_mac).toLowerCase()] || c.ap_mac) : null,
+    }));
+  if (filas.length === 0) return { equipos: 0 };
+  // Una sola sentencia para todos los equipos. El JOIN con claves hace que
+  // solo se guarden los equipos que usan claves creadas por el portal.
+  const r = await ejecutar(
+    env.DB,
+    `INSERT INTO dispositivos (mac, clave_id, correo, nombre, fabricante, modelo, familia, so, ap, primera, ultima)
+     SELECT json_extract(j.value, '$.mac'), c.id, c.correo,
+            json_extract(j.value, '$.nombre'), json_extract(j.value, '$.fabricante'),
+            json_extract(j.value, '$.modelo'), json_extract(j.value, '$.familia'),
+            json_extract(j.value, '$.so'), json_extract(j.value, '$.ap'), ?2, ?2
+       FROM json_each(?1) AS j
+       JOIN claves AS c ON c.id = json_extract(j.value, '$.clave')
+      WHERE true
+     ON CONFLICT (mac, clave_id) DO UPDATE SET
+       nombre = COALESCE(excluded.nombre, nombre),
+       fabricante = COALESCE(excluded.fabricante, fabricante),
+       modelo = COALESCE(excluded.modelo, modelo),
+       familia = COALESCE(excluded.familia, familia),
+       so = COALESCE(excluded.so, so),
+       ap = excluded.ap,
+       ultima = excluded.ultima`,
+    JSON.stringify(filas), new Date().toISOString()
+  );
+  return { equipos: r && r.meta ? r.meta.changes : filas.length };
+}
+
+export async function limpiarEquiposViejos(env) {
+  const limite = new Date(Date.now() - DIAS_RETENCION * 86400000).toISOString();
+  await ejecutar(env.DB, 'DELETE FROM dispositivos WHERE ultima < ?', limite);
+}
+
+export async function tareaProgramada(event, env) {
+  if (!env.DB || faltantes(env).length) return;
+  await asegurarEsquema(env.DB);
+  if (event.cron === '0 * * * *') {
+    const r = await revocarRetirados(env);
+    if (r.revocadas || r.errores.length) {
+      await registrarEvento(env.DB, { actor: 'automático', accion: 'revocar-retirados', detalle: r });
+    }
+    await limpiarEquiposViejos(env);
+  } else {
+    await sincronizarEquipos(env);
+  }
+}

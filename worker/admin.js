@@ -4,9 +4,11 @@
 
 import { generarClave } from './clave.js';
 import {
-  faltantes, listarClaves, crearClave, borrarClave, listarClientes, listarTodosClientes, esDePrueba,
+  faltantes, listarClaves, crearClave, borrarClave, listarClientes, listarTodosClientes, esDePrueba, obtenerClave,
 } from './mist.js';
-import { asegurarEsquema, todos, uno, registrarEvento } from './db.js';
+import { asegurarEsquema, todos, uno, ejecutar, registrarEvento } from './db.js';
+import { situacion, crearClaveEstudiante, revocarClave, revocarRetirados, nombreBonito } from './claves.js';
+import { sincronizarEquipos } from './sincronizar.js';
 import { normalizarNivel, reglaDe, rolMist, etiquetaCurso } from './reglas.js';
 import { dominio } from './auth.js';
 import { json, error } from './util.js';
@@ -131,6 +133,150 @@ async function importarEstudiantes(env, cuerpo, actor) {
   });
 }
 
+// ---------- Ficha del estudiante y acciones de TI ----------
+
+function normalizar(t) {
+  return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+async function buscarEstudiantes(env, q) {
+  await asegurarEsquema(env.DB);
+  const texto = normalizar(q).trim();
+  if (texto.length < 2) return json([]);
+  const palabras = texto.split(/\s+/);
+  // El listado completo cabe en una consulta; se filtra aquí para que la
+  // búsqueda no dependa de tildes ni del orden de las palabras.
+  const lista = await todos(env.DB, 'SELECT correo, nombre, nivel, paralelo FROM estudiantes');
+  const hallados = lista
+    .filter((e) => {
+      const heno = normalizar(`${e.nombre} ${e.correo} ${e.nivel} ${e.paralelo}`);
+      return palabras.every((p) => heno.includes(p));
+    })
+    .slice(0, 30);
+  if (hallados.length === 0) return json([]);
+  const correos = JSON.stringify(hallados.map((e) => e.correo));
+  const activas = await todos(
+    env.DB,
+    'SELECT correo, MAX(creada) AS creada FROM claves WHERE revocada IS NULL AND correo IN (SELECT value FROM json_each(?)) GROUP BY correo',
+    correos
+  );
+  const bloqueados = await todos(env.DB, 'SELECT correo FROM bloqueos WHERE correo IN (SELECT value FROM json_each(?))', correos);
+  const conClave = new Set(activas.map((a) => a.correo));
+  const bloq = new Set(bloqueados.map((b) => b.correo));
+  return json(hallados.map((e) => ({
+    correo: e.correo,
+    nombre: nombreBonito(e.nombre),
+    curso: etiquetaCurso(e.nivel, e.paralelo),
+    habilitado: !!reglaDe(e.nivel),
+    conClave: conClave.has(e.correo),
+    bloqueado: bloq.has(e.correo),
+  })));
+}
+
+async function ficha(env, correo, conFrase) {
+  await asegurarEsquema(env.DB);
+  const s = await situacion(env, correo);
+  if (!s.nombreListado && !s.activa) {
+    const alguna = await uno(env.DB, 'SELECT 1 AS si FROM claves WHERE correo = ? LIMIT 1', correo);
+    if (!alguna) return error('Ese correo no está en el listado ni tiene claves', 404);
+  }
+  const [claves, equipos, eventos] = await Promise.all([
+    todos(env.DB, 'SELECT id, nombre_mist, rol, vlan, creada, motivo, revocada, motivo_revocacion FROM claves WHERE correo = ? ORDER BY creada DESC LIMIT 50', correo),
+    todos(env.DB, 'SELECT mac, clave_id, nombre, fabricante, modelo, familia, so, ap, primera, ultima FROM dispositivos WHERE correo = ? ORDER BY ultima DESC LIMIT 50', correo),
+    todos(env.DB, 'SELECT cuando, actor, accion, detalle FROM eventos WHERE correo = ? ORDER BY cuando DESC LIMIT 30', correo),
+  ]);
+  let frase = null;
+  if (conFrase && s.activa) {
+    const k = await obtenerClave(env, s.activa.id);
+    frase = k ? k.passphrase || null : null;
+  }
+  const hace20 = Date.now() - 20 * 60 * 1000;
+  const extraHoy = await uno(env.DB, 'SELECT MAX(cuando) AS cuando FROM extras WHERE correo = ?', correo);
+  return json({
+    correo,
+    nombre: s.nombre,
+    nombreListado: s.nombreListado ? nombreBonito(s.nombreListado) : null,
+    curso: s.curso || null,
+    rol: s.rol || null,
+    vlan: s.vlan ?? null,
+    permitido: s.permitido,
+    motivo: s.motivo || null,
+    bloqueo: s.bloqueo || null,
+    usadas: s.usadas,
+    limite: s.limite,
+    extras: s.extras,
+    ultimaExtra: extraHoy ? extraHoy.cuando : null,
+    maxDispositivos: s.maxDispositivos,
+    claveActiva: s.activa ? { id: s.activa.id, creada: s.activa.creada, nombreMist: s.activa.nombre_mist, frase } : null,
+    claves: claves.map((k) => ({
+      creada: k.creada, motivo: k.motivo, nombreMist: k.nombre_mist, rol: k.rol, vlan: k.vlan,
+      revocada: k.revocada, motivoRevocacion: k.motivo_revocacion, activa: !k.revocada,
+    })),
+    equipos: equipos.map((d) => ({
+      mac: d.mac, nombre: d.nombre, fabricante: d.fabricante, modelo: d.modelo, familia: d.familia, so: d.so, ap: d.ap,
+      primera: d.primera, ultima: d.ultima,
+      claveActual: !!(s.activa && d.clave_id === s.activa.id),
+      conectado: Date.parse(d.ultima) >= hace20,
+    })),
+    eventos: eventos.map((e) => ({ cuando: e.cuando, actor: e.actor, accion: e.accion, detalle: e.detalle ? JSON.parse(e.detalle) : null })),
+  });
+}
+
+async function accionFicha(env, cuerpo, actor) {
+  await asegurarEsquema(env.DB);
+  const correo = String((cuerpo && cuerpo.correo) || '').trim().toLowerCase();
+  const accion = String((cuerpo && cuerpo.accion) || '');
+  const motivo = String((cuerpo && cuerpo.motivo) || '').trim().slice(0, 200);
+  if (!correo) return error('Falta el correo');
+  const s = await situacion(env, correo);
+  const ahora = new Date().toISOString();
+
+  if (accion === 'extra') {
+    await ejecutar(env.DB, 'INSERT INTO extras (correo, cuando, actor, motivo) VALUES (?, ?, ?, ?)', correo, ahora, actor, motivo || null);
+    await registrarEvento(env.DB, { correo, actor, accion: 'clave-extra', detalle: { motivo } });
+    return json({ ok: true, mensaje: 'Se le dio 1 clave nueva adicional para este trimestre.' });
+  }
+
+  if (accion === 'revocar') {
+    if (!s.activa) return error('No tiene una clave activa');
+    await revocarClave(env, s.activa.id, `Revocada por TI${motivo ? ': ' + motivo : ''}`, actor, correo);
+    return json({ ok: true, mensaje: 'Clave revocada. Sus equipos ya no podrán conectarse con ella.' });
+  }
+
+  if (accion === 'bloquear') {
+    await ejecutar(
+      env.DB,
+      'INSERT INTO bloqueos (correo, cuando, actor, motivo) VALUES (?, ?, ?, ?) ON CONFLICT (correo) DO UPDATE SET cuando = excluded.cuando, actor = excluded.actor, motivo = excluded.motivo',
+      correo, ahora, actor, motivo || null
+    );
+    if (s.activa) await revocarClave(env, s.activa.id, `Acceso bloqueado por TI${motivo ? ': ' + motivo : ''}`, actor, correo);
+    await registrarEvento(env.DB, { correo, actor, accion: 'bloqueo', detalle: { motivo } });
+    return json({ ok: true, mensaje: 'Acceso bloqueado: no puede generar claves hasta que lo desbloquees.' });
+  }
+
+  if (accion === 'desbloquear') {
+    await ejecutar(env.DB, 'DELETE FROM bloqueos WHERE correo = ?', correo);
+    await registrarEvento(env.DB, { correo, actor, accion: 'desbloqueo', detalle: null });
+    return json({ ok: true, mensaje: 'Acceso desbloqueado: ya puede generar su clave en el portal.' });
+  }
+
+  if (accion === 'generar') {
+    if (!s.permitido) {
+      const porque = { 'no-listado': 'no está en el listado', nivel: 'su nivel no está habilitado', bloqueado: 'su acceso está bloqueado' }[s.motivo] || 'no está habilitado';
+      return error(`No se puede generar: ${porque}.`);
+    }
+    try {
+      const r = await crearClaveEstudiante(env, s, 'ti', actor);
+      return json({ ok: true, frase: r.frase, mensaje: 'Clave generada. Entrégala al estudiante.' });
+    } catch (e) {
+      if (e.estado) return error(e.message, e.estado);
+      throw e;
+    }
+  }
+
+  return error('Acción desconocida');
+}
+
 // ---------- Rutas ----------
 
 export async function apiAdmin(request, env, url, correo) {
@@ -158,7 +304,36 @@ export async function apiAdmin(request, env, url, correo) {
     return importarEstudiantes(env, cuerpo, correo);
   }
 
+  if (ruta === '/api/buscar' && request.method === 'GET') {
+    if (!env.DB) return error('Falta la base de datos D1 (binding DB)', 500);
+    return buscarEstudiantes(env, url.searchParams.get('q') || '');
+  }
+
   if (falta.length) return error(`Falta configurar: ${falta.join(', ')}`, 500);
+  if (!env.DB && ruta !== '/api/claves' && ruta !== '/api/clientes' && !ruta.startsWith('/api/claves/')) {
+    return error('Falta la base de datos D1 (binding DB)', 500);
+  }
+
+  if (ruta === '/api/ficha' && request.method === 'GET') {
+    const correo = String(url.searchParams.get('correo') || '').trim().toLowerCase();
+    if (!correo) return error('Falta el correo');
+    return ficha(env, correo, url.searchParams.get('frase') === '1');
+  }
+  if (ruta === '/api/ficha' && request.method === 'POST') {
+    let cuerpo;
+    try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
+    return accionFicha(env, cuerpo, correo);
+  }
+  if (ruta === '/api/retiros' && request.method === 'POST') {
+    await asegurarEsquema(env.DB);
+    const r = await revocarRetirados(env, correo);
+    if (r.revocadas || r.errores.length) await registrarEvento(env.DB, { actor: correo, accion: 'revocar-retirados', detalle: r });
+    return json(r);
+  }
+  if (ruta === '/api/sincronizar' && request.method === 'POST') {
+    await asegurarEsquema(env.DB);
+    return json(await sincronizarEquipos(env));
+  }
 
   if (ruta === '/api/claves' && request.method === 'GET') {
     const todas = url.searchParams.get('todas') === '1';

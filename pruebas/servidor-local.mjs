@@ -94,7 +94,20 @@ globalThis.fetch = async (entrada, op = {}) => {
       if (op.method === 'GET') return r(claves[i]);
       if (op.method === 'DELETE') { claves.splice(i, 1); return new Response('', { status: 200 }); }
     }
-    if (url.pathname === '/api/v1/sites/site1/stats/clients') return r(clientes);
+    if (url.pathname === '/api/v1/sites/site1/stats/clients') {
+      // Simula un celular conectado con cada clave creada por el portal.
+      const delPortal = claves
+        .filter((k) => k.email && String(k.note || '').startsWith('lev-wifi'))
+        .map((k, i) => ({
+          mac: `5a1c3e9b22${String(i).padStart(2, '0')}`, ssid: SSID, psk_id: k.id, vlan_id: k.vlan_id,
+          ip: `10.98.0.${10 + i}`, hostname: 'Galaxy-A54', manufacture: 'Samsung', family: 'Android',
+          model: 'Galaxy A54', os: 'Android 15', ap_mac: '5c5b35000002',
+        }));
+      return r([...clientes, ...delPortal]);
+    }
+    if (url.pathname === '/api/v1/sites/site1/stats/devices') {
+      return r([{ mac: '5c5b35000001', name: 'AP_BACHI_P2_02' }, { mac: '5c5b35000002', name: 'AP_BACHI_P4_01' }]);
+    }
     return r({ detail: 'not found' }, 404);
   }
   return fetchReal(entrada, op);
