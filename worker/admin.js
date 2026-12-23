@@ -14,6 +14,7 @@ import { leerPerfiles, guardarPerfil, perfilPorUnidad, perfilListo, datosPersona
 import { googleConfigurado, unidadesGoogle } from './google.js';
 import { listarInvitados, atenderInvitado } from './invitados.js';
 import { actualizarClave } from './mist.js';
+import { estadisticasGenerales, estadisticasGrupo, estadisticasEquipos } from './estadisticas.js';
 import { dominio } from './auth.js';
 import { json, error } from './util.js';
 
@@ -512,6 +513,9 @@ export async function apiAdmin(request, env, url, correo) {
   if (ruta === '/api/aviso' && (request.method === 'GET' || request.method === 'POST')) {
     return aviso(env, request, correo);
   }
+  if (ruta === '/api/estadisticas' && request.method === 'GET') return estadisticasGenerales(env, url);
+  if (ruta === '/api/estadisticas/grupo' && request.method === 'GET') return estadisticasGrupo(env, url);
+  if (ruta === '/api/estadisticas/equipos' && request.method === 'GET') return estadisticasEquipos(env, url);
   if (ruta === '/api/perfiles' && request.method === 'GET') return verPerfiles(env);
   if (ruta === '/api/perfiles' && request.method === 'POST') {
     let cuerpo;

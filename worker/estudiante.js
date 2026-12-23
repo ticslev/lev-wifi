@@ -12,7 +12,7 @@
 // el rol y la VLAN que se envían a Mist.
 
 import { uno, todos, ejecutar, registrarEvento } from './db.js';
-import { limites, zonaDeAp } from './reglas.js';
+import { limites, zonaDeAp, tipoDeEquipo } from './reglas.js';
 import { faltantes, obtenerClave } from './mist.js';
 import { situacion, crearClaveEstudiante, MOTIVOS, TIPOS_EQUIPO } from './claves.js';
 import { VERSION } from './politica.js';
@@ -181,13 +181,6 @@ async function dispositivosDeClave(env, activa) {
   return lista;
 }
 
-function tipoDeEquipo(d) {
-  const t = `${d.familia || ''} ${d.so || ''} ${d.modelo || ''} ${d.fabricante || ''}`.toLowerCase();
-  if (/ipad|tablet|tab\b|galaxy tab|lenovo tab/.test(t)) return 'tableta';
-  if (/windows|mac ?os|macbook|chrome|linux|laptop|notebook/.test(t)) return 'computadora';
-  if (/android|ios|iphone|phone|mobile|galaxy|redmi|xiaomi|motorola|huawei|honor|oppo|vivo/.test(t)) return 'celular';
-  return d.familia || d.so || d.modelo ? 'otro' : 'celular';
-}
 
 export async function apiMisEquipos(env, sesion) {
   const s = await situacion(env, sesion.correo, sesion.nombre);

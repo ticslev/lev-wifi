@@ -70,7 +70,7 @@ export function reglaDe(nivel) {
 // Nombre amable de la zona a partir del nombre del AP en Mist:
 // "AP_BACHI_P2_02" → "Bachillerato, planta 2"; si no se reconoce, el nombre tal cual.
 const ZONAS = [
-  ['VICE_RECT', 'Vicerrectorado'], ['VICE-RECT', 'Vicerrectorado'], ['BACHI', 'Bachillerato'], ['BASI', 'Básica'],
+  ['BIBLIO', 'Biblioteca'], ['VICE_RECT', 'Vicerrectorado'], ['VICE-RECT', 'Vicerrectorado'], ['BACHI', 'Bachillerato'], ['BASI', 'Básica'],
   ['BAS', 'Básica'], ['AUDI', 'Auditorio'], ['RECT', 'Rectorado'], ['PRESC', 'Preescolar'], ['SECRE', 'Secretaría'],
   ['INSPEC', 'Inspección'], ['GARITA', 'Garita'], ['PROVILEV', 'Provilev'], ['COMEDOR', 'Comedor'], ['COMED', 'Comedor'],
   ['CAS', 'Casa Lev'], ['BAR', 'Bar'], ['GALP', 'Galpón'], ['SAL', 'Sala de profesores'], ['EXT', 'Exteriores'], ['LAB', 'Laboratorio'],
@@ -87,4 +87,32 @@ export function zonaDeAp(nombre) {
   const planta = m ? (m[1] === 'PB' ? 'planta baja' : `planta ${m[1].slice(1)}`) : '';
   if (!zona) return nombre;
   return planta ? `${zona}, ${planta}` : zona;
+}
+
+// Tipo de equipo a partir de lo que informa Mist: celular, tableta, computadora u otro.
+export function tipoDeEquipo(d) {
+  const t = `${d.familia || ''} ${d.so || ''} ${d.modelo || ''} ${d.fabricante || ''}`.toLowerCase();
+  if (/ipad|tablet|tab\b|galaxy tab|lenovo tab/.test(t)) return 'tableta';
+  if (/windows|mac ?os|macbook|chrome|linux|laptop|notebook/.test(t)) return 'computadora';
+  if (/android|ios|iphone|phone|mobile|galaxy|redmi|xiaomi|motorola|huawei|honor|oppo|vivo/.test(t)) return 'celular';
+  return d.familia || d.so || d.modelo ? 'otro' : 'celular';
+}
+
+// Sistema operativo agrupado para las estadísticas.
+export function sistemaDe(d) {
+  const t = `${d.so || ''} ${d.familia || ''} ${d.modelo || ''}`.toLowerCase();
+  if (/ipad|iphone|ios/.test(t)) return 'iOS / iPadOS';
+  if (/android/.test(t)) return 'Android';
+  if (/windows/.test(t)) return 'Windows';
+  if (/mac ?os|macbook|imac|os x/.test(t)) return 'macOS';
+  if (/chrome/.test(t)) return 'ChromeOS';
+  if (/linux|ubuntu/.test(t)) return 'Linux';
+  return 'Otro';
+}
+
+// MAC privada (aleatoria): el bit "administrada localmente" del primer byte.
+export function esMacPrivada(mac) {
+  const limpia = String(mac || '').replace(/[^0-9a-fA-F]/g, '');
+  if (limpia.length < 2) return false;
+  return (parseInt(limpia[1], 16) & 2) === 2;
 }

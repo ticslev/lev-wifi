@@ -145,6 +145,17 @@ const ESQUEMA = [
   )`,
   `CREATE INDEX IF NOT EXISTS invitados_estado ON invitados (estado, cuando)`,
   `CREATE INDEX IF NOT EXISTS invitados_origen ON invitados (origen, cuando)`,
+  // Cada 15 minutos: equipos conectados por rol y grupo (curso o rol de Mist).
+  // Es la base de los gráficos por hora de la consola. Se guarda 90 días.
+  `CREATE TABLE IF NOT EXISTS muestras (
+    cuando TEXT NOT NULL,
+    perfil TEXT NOT NULL,
+    grupo TEXT NOT NULL,
+    equipos INTEGER NOT NULL,
+    PRIMARY KEY (cuando, perfil, grupo)
+  )`,
+  `CREATE INDEX IF NOT EXISTS muestras_grupo ON muestras (grupo, cuando)`,
+  `CREATE INDEX IF NOT EXISTS dispositivos_ultima ON dispositivos (ultima)`,
 ];
 
 // Columnas agregadas después de la primera versión.

@@ -24,6 +24,21 @@ propio.
 
 ---
 
+## Fase 6: estadísticas en la consola
+
+La consola tiene ahora un menú lateral. Arriba, las estadísticas:
+
+- **Resumen:** personas con clave, equipos conectados ahora, claves generadas, equipos registrados y pendientes; equipos conectados durante el día (hoy contra el promedio); claves por día; alertas (equipo distinto al elegido, límite de claves, más de 3 claves en 30 días, cuentas bloqueadas, invitados que vencen hoy); tipo de equipo elegido vs. detectado; resumen por rol; zonas con más equipos.
+- **Por roles:** cobertura de cada rol, equipos por hora apilados por rol, sistemas operativos, tabla comparativa y estudiantes por nivel.
+- **Específicas:** un curso (o un rol) con mapa de días y horas, zonas y la tabla de personas (eligió, detectado, última conexión, zona, claves). Clic en una fila abre su ficha.
+- **Equipos:** historial de equipos (MAC, marca, modelo, tipo, persona, clave, fechas, AP) con búsqueda, filtros y exportación CSV.
+
+Períodos: hoy, 7 días, 30 días o trimestre. Horas en hora de Ecuador.
+
+De dónde salen los datos: cada 15 minutos, al leer los equipos de Mist, se guarda una **muestra** (tabla `muestras`) con cuántos equipos hay conectados por rol y por grupo (el curso de los estudiantes o el rol de Mist del personal). Los gráficos por hora empiezan a llenarse desde que se publica esta versión; las muestras se guardan 90 días. Los equipos de los invitados también entran al historial.
+
+Para ver la consola con datos ficticios en local: `SQLITE=/tmp/lev.db npm run local`, abrir una vez `/admin/` y luego `node pruebas/datos-estadisticas.mjs /tmp/lev.db`.
+
 ## Fase 5: roles (Estudiante, Profesor, Directivo, Administrativo, Invitado)
 
 Cada rol se configura en la consola, pestaña **Roles**: VLAN, rol de Mist, equipos por clave y claves nuevas por trimestre. Los estudiantes quedan en **1 equipo** por clave.
