@@ -49,7 +49,9 @@ export async function apiYo(env, sesion) {
   const respuesta = {
     nombre: s.nombre,
     correo: s.correo,
-    curso: s.curso || null,
+    curso: s.etiqueta || null,
+    perfil: s.perfil,
+    esEstudiante: s.perfil === 'estudiante',
     permitido: s.permitido,
     motivo: s.motivo || null,
     red: s.red,

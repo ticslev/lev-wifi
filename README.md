@@ -24,6 +24,33 @@ propio.
 
 ---
 
+## Fase 5: roles (Estudiante, Profesor, Directivo, Administrativo, Invitado)
+
+Cada rol se configura en la consola, pestaña **Roles**: VLAN, rol de Mist, equipos por clave y claves nuevas por trimestre. Los estudiantes quedan en **1 equipo** por clave.
+
+| Rol | Cómo se reconoce | VLAN y rol de Mist |
+|---|---|---|
+| Estudiante | Está en el listado importado | Según el nivel (94 / 96 / 98) y el curso (`2doBGUHonestos`) |
+| Profesor, Directivo, Administrativo | Unidad organizativa de su cuenta en Google Workspace | Los del rol |
+| Invitado | Pide acceso en `/invitado`; TI aprueba en la pestaña **Invitados** | Los del rol; la clave caduca sola |
+
+- Al cambiar los equipos por clave (o la VLAN y el rol del personal), el botón **Aplicar a las claves activas** lo lleva a Mist para las claves ya creadas.
+- Cada hora se revisan en Google las cuentas del personal con clave (cada 12 horas por cuenta): si la cuenta se suspende, se borra o cambia a una unidad sin rol, se revoca su clave.
+- Invitados: máximo 3 pedidos por conexión al día; los pedidos sin respuesta caducan a los 7 días; las claves vencidas se borran de Mist; los datos se borran a los 180 días. El invitado sigue su pedido con un enlace privado (`/invitado#t=…`).
+
+### Conexión con Google Workspace (para el personal)
+
+1. En **console.cloud.google.com**: crea (o elige) un proyecto, activa **Admin SDK API**, crea una **cuenta de servicio** sin roles y descarga una **clave JSON**. Anota su **ID único** (Client ID).
+2. En **admin.google.com** → Seguridad → Control de acceso y datos → Controles de API → **Delegación de todo el dominio** → Agregar: el ID único y estos dos alcances:
+   `https://www.googleapis.com/auth/admin.directory.user.readonly,https://www.googleapis.com/auth/admin.directory.orgunit.readonly`
+3. En Cloudflare (Worker `lev-wifi` → Settings → Variables and Secrets), como **Secret**:
+   - `GOOGLE_SA_EMAIL`: el `client_email` del JSON
+   - `GOOGLE_SA_KEY`: el `private_key` del JSON (completo, con `-----BEGIN PRIVATE KEY-----`)
+   - `GOOGLE_ADMIN`: el correo de un administrador del dominio
+4. En la consola, pestaña **Roles** → *Ver unidades organizativas* y *Probar con un correo*.
+
+Sin estas variables, solo los estudiantes del listado pueden generar clave.
+
 ## Fase 4: portal nuevo del estudiante (según el mockup)
 
 Lo que ve el estudiante en `wifi.lev.edu.ec`:

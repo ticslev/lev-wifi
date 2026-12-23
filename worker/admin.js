@@ -9,7 +9,11 @@ import {
 import { asegurarEsquema, todos, uno, ejecutar, registrarEvento } from './db.js';
 import { situacion, crearClaveEstudiante, revocarClave, revocarRetirados, nombreBonito } from './claves.js';
 import { sincronizarEquipos } from './sincronizar.js';
-import { normalizarNivel, reglaDe, rolMist, etiquetaCurso } from './reglas.js';
+import { normalizarNivel, reglaDe, rolMist, etiquetaCurso, NIVELES } from './reglas.js';
+import { leerPerfiles, guardarPerfil, perfilPorUnidad, perfilListo, datosPersonal, PERSONAL } from './perfiles.js';
+import { googleConfigurado, unidadesGoogle } from './google.js';
+import { listarInvitados, atenderInvitado } from './invitados.js';
+import { actualizarClave } from './mist.js';
 import { dominio } from './auth.js';
 import { json, error } from './util.js';
 
@@ -144,15 +148,35 @@ async function buscarEstudiantes(env, q) {
   const texto = normalizar(q).trim();
   if (texto.length < 2) return json([]);
   const palabras = texto.split(/\s+/);
-  // El listado completo cabe en una consulta; se filtra aquí para que la
-  // búsqueda no dependa de tildes ni del orden de las palabras.
-  const lista = await todos(env.DB, 'SELECT correo, nombre, nivel, paralelo FROM estudiantes');
-  const hallados = lista
-    .filter((e) => {
-      const heno = normalizar(`${e.nombre} ${e.correo} ${e.nivel} ${e.paralelo}`);
-      return palabras.every((p) => heno.includes(p));
-    })
-    .slice(0, 30);
+  // Los listados completos caben en pocas consultas; se filtra aquí para que
+  // la búsqueda no dependa de tildes ni del orden de las palabras.
+  const [estudiantes, personal, otros, perfiles] = await Promise.all([
+    todos(env.DB, 'SELECT correo, nombre, nivel, paralelo FROM estudiantes'),
+    todos(env.DB, 'SELECT correo, nombre, unidad, estado FROM personal'),
+    todos(env.DB, 'SELECT correo, MAX(nombre_mist) AS nombre FROM claves WHERE correo NOT IN (SELECT correo FROM estudiantes) AND correo NOT IN (SELECT correo FROM personal) GROUP BY correo'),
+    leerPerfiles(env),
+  ]);
+  const lista = [
+    ...estudiantes.map((e) => ({
+      correo: e.correo, nombre: nombreBonito(e.nombre), curso: etiquetaCurso(e.nivel, e.paralelo),
+      habilitado: !!reglaDe(e.nivel) && perfilListo(perfiles.estudiante), heno: `${e.nombre} ${e.correo} ${e.nivel} ${e.paralelo} estudiante`,
+    })),
+    ...personal.map((p) => {
+      const perfil = p.estado === 'activo' ? perfilPorUnidad(perfiles, p.unidad) : null;
+      return {
+        correo: p.correo, nombre: p.nombre || p.correo, curso: perfil ? perfil.nombre : (p.estado === 'activo' ? 'Sin perfil' : 'Cuenta ' + p.estado),
+        habilitado: perfilListo(perfil), heno: `${p.nombre} ${p.correo} ${p.unidad} ${perfil ? perfil.nombre : ''}`,
+      };
+    }),
+    ...otros.map((o) => ({ correo: o.correo, nombre: o.nombre || o.correo, curso: 'Sin perfil', habilitado: false, heno: `${o.nombre} ${o.correo}` })),
+  ];
+  const hallados = lista.filter((e) => palabras.every((p) => normalizar(e.heno).includes(p))).slice(0, 30);
+  // Un correo completo del dominio que aún no se conoce: se ofrece abrir su
+  // ficha, que lo consulta en Google.
+  const correoQ = String(q).trim().toLowerCase();
+  if (!hallados.length && correoQ.endsWith('@' + dominio(env)) && googleConfigurado(env)) {
+    return json([{ correo: correoQ, nombre: correoQ, curso: 'Consultar en Google', habilitado: true, conClave: false, bloqueado: false }]);
+  }
   if (hallados.length === 0) return json([]);
   const correos = JSON.stringify(hallados.map((e) => e.correo));
   const activas = await todos(
@@ -162,12 +186,12 @@ async function buscarEstudiantes(env, q) {
   );
   const bloqueados = await todos(env.DB, 'SELECT correo FROM bloqueos WHERE correo IN (SELECT value FROM json_each(?))', correos);
   const conClave = new Set(activas.map((a) => a.correo));
-  const bloq = new Set(bloqueados.map((b) => b.correo));
+  const bloq = new Set(bloqueados.map((x) => x.correo));
   return json(hallados.map((e) => ({
     correo: e.correo,
-    nombre: nombreBonito(e.nombre),
-    curso: etiquetaCurso(e.nivel, e.paralelo),
-    habilitado: !!reglaDe(e.nivel),
+    nombre: e.nombre,
+    curso: e.curso,
+    habilitado: e.habilitado,
     conClave: conClave.has(e.correo),
     bloqueado: bloq.has(e.correo),
   })));
@@ -175,10 +199,14 @@ async function buscarEstudiantes(env, q) {
 
 async function ficha(env, correo, conFrase) {
   await asegurarEsquema(env.DB);
-  const s = await situacion(env, correo);
-  if (!s.nombreListado && !s.activa) {
+  let s = await situacion(env, correo);
+  if (!s.nombreListado && !s.activa && !s.unidad && !s.estadoGoogle) {
     const alguna = await uno(env.DB, 'SELECT 1 AS si FROM claves WHERE correo = ? LIMIT 1', correo);
-    if (!alguna) return error('Ese correo no está en el listado ni tiene claves', 404);
+    if (!alguna && correo.endsWith('@' + dominio(env)) && googleConfigurado(env)) {
+      await datosPersonal(env, correo, { forzar: true });
+      s = await situacion(env, correo);
+    }
+    if (!alguna && !s.estadoGoogle) return error('Ese correo no está en el listado, no tiene claves y no se encontró en Google', 404);
   }
   const [claves, equipos, eventos] = await Promise.all([
     todos(env.DB, 'SELECT id, nombre_mist, rol, vlan, creada, motivo, revocada, motivo_revocacion FROM claves WHERE correo = ? ORDER BY creada DESC LIMIT 50', correo),
@@ -196,7 +224,11 @@ async function ficha(env, correo, conFrase) {
     correo,
     nombre: s.nombre,
     nombreListado: s.nombreListado ? nombreBonito(s.nombreListado) : null,
-    curso: s.curso || null,
+    curso: s.etiqueta || null,
+    perfil: s.perfil,
+    esEstudiante: !!s.nombreListado,
+    unidad: s.unidad,
+    estadoGoogle: s.estadoGoogle,
     rol: s.rol || null,
     vlan: s.vlan ?? null,
     permitido: s.permitido,
@@ -260,14 +292,26 @@ async function accionFicha(env, cuerpo, actor) {
     return json({ ok: true, mensaje: 'Acceso desbloqueado: ya puede generar su clave en el portal.' });
   }
 
+  if (accion === 'refrescar') {
+    if (s.nombreListado) return error('Es estudiante: su perfil sale del listado, no de Google.');
+    if (!googleConfigurado(env)) return error('Falta configurar la conexión con Google (pestaña Roles).');
+    const d = await datosPersonal(env, correo, { forzar: true });
+    return json({ ok: true, mensaje: `Google: ${d.estado === 'activo' ? 'unidad ' + d.unidad : 'cuenta ' + d.estado}.` });
+  }
+
   if (accion === 'generar') {
     if (!s.permitido) {
-      const porque = { 'no-listado': 'no está en el listado', nivel: 'su nivel no está habilitado', bloqueado: 'su acceso está bloqueado' }[s.motivo] || 'no está habilitado';
+      const porque = {
+        'sin-perfil': 'no está en el listado de estudiantes y su unidad de Google no tiene perfil',
+        'perfil-inactivo': `el perfil ${s.perfilNombre || ''} no está habilitado o le falta VLAN/rol`,
+        nivel: 'su nivel no está habilitado',
+        bloqueado: 'su acceso está bloqueado',
+      }[s.motivo] || 'no está habilitado';
       return error(`No se puede generar: ${porque}.`);
     }
     try {
       const r = await crearClaveEstudiante(env, s, 'ti', actor);
-      return json({ ok: true, frase: r.frase, mensaje: 'Clave generada. Entrégala al estudiante.' });
+      return json({ ok: true, frase: r.frase, mensaje: 'Clave generada. Entrégala a la persona.' });
     } catch (e) {
       if (e.estado) return error(e.message, e.estado);
       throw e;
@@ -342,11 +386,77 @@ async function aviso(env, request, actor) {
   return json({ ok: true, valor: texto || null });
 }
 
+// ---------- Perfiles (roles) y Google ----------
+
+async function verPerfiles(env) {
+  const perfiles = await leerPerfiles(env);
+  const activas = await todos(env.DB, 'SELECT perfil, COUNT(*) AS n FROM claves WHERE revocada IS NULL GROUP BY perfil');
+  const cuenta = Object.fromEntries(activas.map((a) => [a.perfil, a.n]));
+  return json({
+    perfiles: Object.values(perfiles).map((p) => ({ ...p, listo: perfilListo(p), clavesActivas: cuenta[p.id] || 0 })),
+    niveles: NIVELES,
+    google: { configurado: googleConfigurado(env), cuenta: env.GOOGLE_SA_EMAIL || null, admin: env.GOOGLE_ADMIN || null },
+  });
+}
+
+// Lleva a Mist el límite de equipos (y, en el personal, la VLAN y el rol) del
+// perfil para las claves ya creadas. Pocas por llamada: la consola repite.
+async function aplicarPerfil(env, cuerpo, actor) {
+  const perfiles = await leerPerfiles(env);
+  const p = perfiles[String((cuerpo && cuerpo.id) || '')];
+  if (!p || p.id === 'invitado') return error('Perfil no válido');
+  const esPersonal = PERSONAL.includes(p.id);
+  if (esPersonal && !perfilListo(p)) return error('Primero completa la VLAN y el rol de Mist del perfil');
+  const desde = String((cuerpo && cuerpo.desde) || '');
+  const filas = await todos(
+    env.DB,
+    'SELECT id, correo FROM claves WHERE revocada IS NULL AND perfil = ? AND id > ? ORDER BY id LIMIT 20',
+    p.id, desde
+  );
+  const total = await uno(env.DB, 'SELECT COUNT(*) AS n FROM claves WHERE revocada IS NULL AND perfil = ?', p.id);
+  const datos = esPersonal ? { max_usage: p.maxDispositivos, vlan_id: p.vlan, role: p.rolMist } : { max_usage: p.maxDispositivos };
+  const errores = [];
+  const hechas = [];
+  for (const f of filas) {
+    try {
+      await actualizarClave(env, f.id, datos);
+      hechas.push(f.id);
+    } catch (e) {
+      errores.push({ correo: f.correo, error: String(e.message || e) });
+    }
+  }
+  if (esPersonal && hechas.length) {
+    await ejecutar(
+      env.DB,
+      'UPDATE claves SET vlan = ?, rol = ? WHERE id IN (SELECT value FROM json_each(?))',
+      p.vlan, p.rolMist, JSON.stringify(hechas)
+    );
+  }
+  const siguiente = filas.length === 20 ? filas[filas.length - 1].id : null;
+  if (!siguiente) await registrarEvento(env.DB, { actor, accion: 'aplicar-perfil', detalle: { perfil: p.id, ...datos } });
+  return json({ procesadas: hechas.length, errores, siguiente, total: total ? total.n : 0 });
+}
+
+async function probarGoogle(env, correo) {
+  if (!googleConfigurado(env)) return error('Faltan GOOGLE_SA_EMAIL, GOOGLE_SA_KEY o GOOGLE_ADMIN en Cloudflare.');
+  const c = String(correo || '').trim().toLowerCase();
+  if (!c.endsWith('@' + dominio(env))) return error(`Escribe un correo @${dominio(env)}`);
+  const d = await datosPersonal(env, c, { forzar: true });
+  const enListado = await uno(env.DB, 'SELECT 1 AS si FROM estudiantes WHERE correo = ?', c);
+  const perfiles = await leerPerfiles(env);
+  const p = d.estado === 'activo' ? perfilPorUnidad(perfiles, d.unidad) : null;
+  return json({
+    correo: c, nombre: d.nombre, unidad: d.unidad, estado: d.estado,
+    perfil: enListado ? 'Estudiante (está en el listado)' : p ? p.nombre : 'Ninguno',
+  });
+}
+
 // ---------- Rutas ----------
 
 export async function apiAdmin(request, env, url, correo) {
   const ruta = url.pathname.replace(/^\/admin/, '');
   const falta = faltantes(env);
+  if (env.DB) await asegurarEsquema(env.DB);
 
   if (ruta === '/api/estado' && request.method === 'GET') {
     return json({ correo, ssid: env.MIST_SSID || null, faltan: falta, baseDatos: !!env.DB });
@@ -401,6 +511,32 @@ export async function apiAdmin(request, env, url, correo) {
   if (ruta === '/api/aviso' && (request.method === 'GET' || request.method === 'POST')) {
     return aviso(env, request, correo);
   }
+  if (ruta === '/api/perfiles' && request.method === 'GET') return verPerfiles(env);
+  if (ruta === '/api/perfiles' && request.method === 'POST') {
+    let cuerpo;
+    try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
+    const r = await guardarPerfil(env, cuerpo, correo);
+    if (r.error) return error(r.error);
+    await registrarEvento(env.DB, { actor: correo, accion: 'perfil-editado', detalle: { perfil: r.perfil.id } });
+    return json(r);
+  }
+  if (ruta === '/api/perfiles/aplicar' && request.method === 'POST') {
+    let cuerpo;
+    try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
+    return aplicarPerfil(env, cuerpo, correo);
+  }
+  if (ruta === '/api/google/unidades' && request.method === 'GET') {
+    if (!googleConfigurado(env)) return error('Faltan GOOGLE_SA_EMAIL, GOOGLE_SA_KEY o GOOGLE_ADMIN en Cloudflare.');
+    return json(await unidadesGoogle(env));
+  }
+  if (ruta === '/api/google/usuario' && request.method === 'GET') return probarGoogle(env, url.searchParams.get('correo'));
+  if (ruta === '/api/invitados' && request.method === 'GET') return listarInvitados(env, url.searchParams.get('todos') === '1');
+  if (ruta === '/api/invitados' && request.method === 'POST') {
+    let cuerpo;
+    try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
+    return atenderInvitado(env, cuerpo, correo);
+  }
+
   if (ruta === '/api/retiros' && request.method === 'POST') {
     await asegurarEsquema(env.DB);
     const r = await revocarRetirados(env, correo);

@@ -5,7 +5,7 @@
 
 import { POLITICA } from './politica.js';
 
-function esc(t) {
+export function esc(t) {
   return String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
@@ -24,7 +24,7 @@ const ICONOS = {
   salir: '<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/>',
 };
 
-function icono(nombre, clase = 'ico') {
+export function icono(nombre, clase = 'ico') {
   return `<svg class="${clase}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONOS[nombre]}</svg>`;
 }
 
@@ -34,7 +34,7 @@ function encabezado(titulo) {
 
 const GOOGLE = '<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.2 5.6c4.2-3.9 7.1-9.6 7.1-17z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.2-5.6c-2 1.4-4.7 2.3-8.7 2.3-6.3 0-11.6-4.2-13.5-10l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
 
-const LAPTOP_WIFI = `<svg class="ilustracion" viewBox="0 0 180 200" aria-hidden="true">
+export const LAPTOP_WIFI = `<svg class="ilustracion" viewBox="0 0 180 200" aria-hidden="true">
 <path d="M42 52 A68 68 0 0 1 138 52" fill="none" stroke="#26b0a4" stroke-width="10" stroke-linecap="round"/>
 <path d="M57.5 67.5 A46 46 0 0 1 122.5 67.5" fill="none" stroke="#cbb8ff" stroke-width="10" stroke-linecap="round"/>
 <path d="M73 83 A24 24 0 0 1 107 83" fill="none" stroke="#f5b82e" stroke-width="10" stroke-linecap="round"/>
@@ -64,7 +64,7 @@ const LAPTOP_PEQUENA = `<svg class="ilustracion-guia" viewBox="0 0 84 74" aria-h
 <rect x="4" y="68" width="76" height="5" rx="2.5" fill="#cbb8ff"/>
 </svg>`;
 
-const ESTILOS = `
+export const ESTILOS = `
 @font-face{font-family:"Sora";src:url(/fuentes/sora.woff2) format("woff2");font-weight:100 800;font-display:swap}
 :root{--morado:#8750f7;--osc:#2a1454;--lavanda:#f6f2ff;--borde:#e3d9fb;--tinta:#1d1630;--texto:#3b3352;--suave:#5a5270;--dorado:#f5b82e;--turquesa:#26b0a4;--verde-texto:#0f5e57;--rojo:#b3261e}
 *{box-sizing:border-box}
@@ -119,6 +119,11 @@ ol.pasos b{width:34px;height:34px;border-radius:50%;background:var(--morado);col
 .nota{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;background:#fff6dd;color:#5c3d00;font-size:13px}
 .nota .ico{width:20px;height:20px;color:#7a5200}
 .enlaces{display:flex;justify-content:center;gap:18px;font-size:13px;font-weight:600}
+.visitante{text-align:center;font-size:14px;color:var(--texto)}.visitante a{font-weight:700}
+label.campo input,label.campo select{min-height:48px;padding:0 12px;border-radius:12px;border:1px solid #cfc3f0;font:inherit;font-size:15px;font-weight:400;color:var(--tinta);background:#fff;width:100%}
+label.campo small{font-weight:500;color:var(--suave)}
+.dos-campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:420px){.dos-campos{grid-template-columns:1fr}}
 .centro{text-align:center}
 .saludo{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .saludo div{display:flex;flex-direction:column;gap:4px}
@@ -270,14 +275,14 @@ ol.pasos-guia{max-width:calc(100% - 200px)}
 #vista-bienvenida .ilustracion-cel{width:160px;height:212px;right:32px;top:auto;bottom:32px}
 #vista-bienvenida .tarjeta{grid-column:2;grid-row:2}
 #vista-bienvenida .empuja{grid-column:2;grid-row:3;margin-top:0}
-#vista-entrar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
-#vista-entrar .hero{min-height:100vh;padding:48px 56px;overflow:hidden}
-#vista-entrar .hero h1{margin-top:auto;font-size:54px;max-width:520px}
-#vista-entrar .hero p{font-size:17px;max-width:420px;margin-bottom:auto}
-#vista-entrar .ilustracion{position:static;align-self:flex-end;width:300px;height:334px;margin:-40px 0 24px}
-#vista-entrar .hoja{margin:0;border-radius:0;padding:56px;justify-content:center;align-items:center}
-#vista-entrar .hoja>*{width:100%;max-width:440px}
-#vista-entrar .empuja{margin-top:8px}
+.dividida{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
+.dividida .hero{min-height:100vh;padding:48px 56px;overflow:hidden}
+.dividida .hero h1{margin-top:auto;font-size:54px;max-width:520px}
+.dividida .hero p{font-size:17px;max-width:420px;margin-bottom:auto}
+.dividida .ilustracion{position:static;align-self:flex-end;width:300px;height:334px;margin:-40px 0 24px}
+.dividida .hoja{margin:0;border-radius:0;padding:56px;justify-content:center;align-items:center}
+.dividida .hoja>*{width:100%;max-width:440px}
+.dividida .empuja{margin-top:8px}
 }
 `;
 
@@ -405,6 +410,11 @@ const SCRIPT = `
     textoEn('t-inicial', (primer.charAt(0) || '?').toUpperCase());
     textoEn('t-red', datos.red || 'LEV');
     textoEn('t-max', String(datos.maxDispositivos));
+    var uno = datos.maxDispositivos === 1;
+    textoEn('t-equipos', datos.maxDispositivos + (uno ? ' equipo' : ' equipos'));
+    var te = $('textoEquipos'); te.textContent = 'Sirve para ';
+    te.appendChild(el('b', null, datos.maxDispositivos + (uno ? ' dispositivo' : ' dispositivos')));
+    te.appendChild(document.createTextNode(uno ? ' a la vez: elige el equipo que usarás en el colegio.' : ' tuyos a la vez, por ejemplo tu celular y tu laptop.'));
     textoEn('t-limite', String(datos.limite));
     var cursos = document.querySelectorAll('.t-curso');
     for (var i = 0; i < cursos.length; i++) cursos[i].classList.toggle('oculto', !datos.curso);
@@ -415,11 +425,11 @@ const SCRIPT = `
     var tiene = !!datos.clave;
     ver('sinPermiso', !datos.permitido);
     if (!datos.permitido) {
-      $('sinPermiso').textContent = datos.motivo === 'nivel'
-        ? 'Tu curso todavía no puede registrar dispositivos en la red. Si crees que es un error, escríbenos desde «Ayuda».'
-        : datos.motivo === 'bloqueado'
-          ? 'Tu acceso a la red está suspendido. Acércate al área de TI.'
-          : 'Tu cuenta no aparece en el listado de estudiantes. Acércate al área de TI para que te registren.';
+      $('sinPermiso').textContent = {
+        nivel: 'Tu curso todavía no puede registrar dispositivos en la red. Si crees que es un error, escríbenos desde «Ayuda».',
+        bloqueado: 'Tu acceso a la red está suspendido. Acércate al área de TI.',
+        'perfil-inactivo': 'El acceso a la red para tu perfil (' + (datos.curso || '') + ') todavía no está habilitado. Acércate al área de TI.'
+      }[datos.motivo] || 'Tu cuenta no tiene un perfil de red asignado. Acércate al área de TI para que lo revisen.';
     }
     ver('sinClave', datos.permitido && !tiene);
     ver('conClave', datos.permitido && tiene);
@@ -520,8 +530,8 @@ const SCRIPT = `
     seg.style.gridTemplateColumns = 'repeat(' + r.maxDispositivos + ', minmax(0, 1fr))';
     for (var i = 0; i < r.maxDispositivos; i++) seg.appendChild(el('i', i < conectados ? 'lleno' : ''));
     $('eqTexto').textContent = conectados >= r.maxDispositivos
-      ? 'Llegaste al máximo. Otro equipo no podrá conectarse mientras estos estén conectados.'
-      : 'Puedes conectar hasta ' + r.maxDispositivos + ' equipos a la vez con tu clave.';
+      ? (r.maxDispositivos === 1 ? 'Ya hay un equipo usando tu clave. Otro no podrá conectarse mientras este siga conectado.' : 'Llegaste al máximo. Otro equipo no podrá conectarse mientras estos estén conectados.')
+      : (r.maxDispositivos === 1 ? 'Tu clave sirve para 1 equipo a la vez. Para cambiar de equipo, genera una clave nueva.' : 'Puedes conectar hasta ' + r.maxDispositivos + ' equipos a la vez con tu clave.');
     var lista = $('eqLista'); lista.textContent = '';
     if (!actuales.length) lista.appendChild(el('p', 'vacio-caja', datos && datos.clave ? 'Todavía no vemos equipos con tu clave. Aparecen unos minutos después de conectarte.' : 'Cuando generes tu clave y te conectes, tus equipos aparecerán aquí.'));
     actuales.forEach(function(d){ lista.appendChild(tarjetaEquipo(d)); });
@@ -638,7 +648,7 @@ export function paginaPortal(nonce) {
 <div class="app">
 <div id="toast" class="toast oculto" role="status" aria-live="polite"></div>
 
-<section id="vista-entrar" class="oculto" aria-labelledby="titulo-entrar">
+<section id="vista-entrar" class="dividida oculto" aria-labelledby="titulo-entrar">
 <div class="hero">
 <div class="hero-top">
 <div class="marca"><img src="/img/logo-lev.png" alt="Unidad Educativa Lev Vygotsky"><div><small>Unidad Educativa</small><span>Lev Vygotsky</span></div></div>
@@ -660,6 +670,7 @@ ${LAPTOP_WIFI}
 </div>
 <div class="nota">${icono('candado')}<p>Tu clave es personal. Si la compartes, otra persona usa tu espacio y tu acceso puede suspenderse.</p></div>
 <div class="empuja">
+<p class="visitante">¿Eres visitante? <a href="/invitado">Pide acceso como invitado</a></p>
 <div class="enlaces"><a href="#guias">¿Cómo funciona?</a><span aria-hidden="true">·</span><a href="#politica">Política de uso</a></div>
 <p class="suave centro">¿Sin internet? Regístrate desde casa o con tus datos móviles.</p>
 </div>
@@ -678,7 +689,7 @@ ${CELULAR_WIFI}
 <div class="tarjeta">
 <h2>Antes de tu primera clave</h2>
 <ul class="checks">
-<li>${icono('check')}<span>Sirve para <b><span class="t-max">2</span> dispositivos</b> tuyos, por ejemplo tu celular y tu laptop.</span></li>
+<li>${icono('check')}<span id="textoEquipos">Sirve para <b class="t-equipos">1 dispositivo</b>.</span></li>
 <li>${icono('check')}<span>La red aplica los filtros de tu curso. Los VPN y programas para saltarlos no están permitidos.</span></li>
 <li>${icono('check')}<span>El colegio registra qué equipos usan tu clave y en qué zona se conectan.</span></li>
 </ul>
@@ -700,7 +711,7 @@ ${CELULAR_WIFI}
 <p id="sinPermiso" class="nota oculto"></p>
 <div id="sinClave" class="tarjeta oculto">
 <h2>Aún no tienes tu clave</h2>
-<p class="suave">Genérala aquí y úsala en hasta <span class="t-max">2</span> de tus equipos.</p>
+<p class="suave">Genérala aquí. Sirve para <span class="t-equipos">1 equipo</span> a la vez.</p>
 <button id="generarPrimera" class="boton" type="button">Generar mi clave</button>
 </div>
 <div id="conClave" class="tarjeta oculto">
@@ -751,7 +762,7 @@ ${LAPTOP_PEQUENA}
 </div>
 <h2>Si algo no funciona</h2>
 <details><summary>Dice «contraseña incorrecta»</summary><p>Olvida la red en tu equipo y vuelve a escribir la clave con los guiones. Si generaste una nueva, la anterior ya no sirve.</p></details>
-<details><summary>No se conecta un tercer equipo</summary><p>Tu clave sirve para <span class="t-max">2</span> equipos a la vez. Revisa en «Equipos» cuáles la están usando.</p></details>
+<details><summary>No se conecta otro equipo</summary><p>Tu clave sirve para <span class="t-equipos">1 equipo</span> a la vez. Revisa en «Equipos» cuál la está usando. Para cambiar de equipo, genera una clave nueva en «Ayuda».</p></details>
 <details><summary>Conectado, pero sin internet</summary><p>Desactiva cualquier VPN o «datos privados» del navegador. Si sigue igual, escríbenos desde «Ayuda».</p></details>
 </section>
 

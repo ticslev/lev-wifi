@@ -94,6 +94,21 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
 .mensaje textarea,.campo-aviso textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #c8bde6;border-radius:8px;font:inherit;font-size:14px;resize:vertical}
 .campo-aviso{display:block;margin:8px 0 12px}
 .mensaje .acciones-ficha{margin:0}
+.roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.rol{border:1px solid #e3d9fb;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.rol .cab{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rol h3{font-size:17px}
+.rol .campos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.rol textarea{width:100%;min-height:72px;padding:8px 10px;border:1px solid #c8bde6;border-radius:8px;font:inherit;font-size:14px;resize:vertical}
+.rol .fijo{font-size:14px;color:var(--tinta);background:#f6f2ff;border-radius:8px;padding:8px 10px}
+label.interruptor{flex-direction:row;align-items:center;gap:8px;font-weight:600;color:var(--tinta)}
+label.interruptor input{min-height:0;width:20px;height:20px}
+.rol .progreso{font-size:13px;color:var(--suave)}
+ul.unidades{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+ul.unidades li{margin:0}
+.datos-inv{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 16px;font-size:14px}
+.datos-inv span{color:var(--suave)}
+.mensaje input[type=number]{width:90px}
 </style>
 </head>
 <body>
@@ -102,28 +117,57 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
 <section id="estado" class="aviso oculto"></section>
 
 <nav class="pestanas" aria-label="Secciones de la consola">
-<button type="button" data-grupo="grupoFicha" aria-pressed="true">Estudiantes</button>
+<button type="button" data-grupo="grupoFicha" aria-pressed="true">Personas</button>
+<button type="button" data-grupo="grupoInvitados" aria-pressed="false">Invitados <span id="numInvitados" class="chip">0</span></button>
+<button type="button" data-grupo="grupoRoles" aria-pressed="false">Roles</button>
 <button type="button" data-grupo="grupoListado" aria-pressed="false">Listado</button>
 <button type="button" data-grupo="grupoClaves" aria-pressed="false">Claves y pruebas</button>
 </nav>
 
 <div id="grupoFicha" class="grupo">
 <section>
-<div class="fila"><h2>Mensajes de estudiantes <span id="numPendientes" class="chip">0</span></h2><button id="verMensajes" type="button" class="enlace">Ver también los atendidos</button></div>
+<div class="fila"><h2>Mensajes al área de TI <span id="numPendientes" class="chip">0</span></h2><button id="verMensajes" type="button" class="enlace">Ver también los atendidos</button></div>
 <div id="mensajes" class="lista-mensajes"></div>
 </section>
 <section>
-<h2>Aviso para estudiantes</h2>
+<h2>Aviso en el portal</h2>
 <p class="vacio">Se muestra arriba en «Mi WiFi» a todos los estudiantes. Déjalo vacío para quitarlo. Máximo 280 caracteres.</p>
 <label class="campo-aviso"><span class="sr">Texto del aviso</span><textarea id="avisoTexto" maxlength="280" rows="2" placeholder="Ej.: El viernes de 13:00 a 14:00 habrá mantenimiento en el bloque de Bachillerato."></textarea></label>
 <div class="acciones-ficha"><button id="guardarAviso" type="button" class="primario">Guardar aviso</button><button id="quitarAviso" type="button">Quitar aviso</button><span id="avisoEstado" class="vacio"></span></div>
 </section>
 <section>
-<div class="fila"><h2>Buscar estudiante</h2><button id="sincronizar" type="button">Actualizar equipos desde Mist</button></div>
+<div class="fila"><h2>Buscar persona</h2><button id="sincronizar" type="button">Actualizar equipos desde Mist</button></div>
 <label class="buscar"><span class="sr">Buscar estudiante</span><input id="buscarEst" type="search" placeholder="Nombre, correo o curso (p. ej. «andrade» o «2do bgu honestos»)" autocomplete="off"></label>
 <ul id="resultados" class="resultados"></ul>
 </section>
 <section id="ficha" class="oculto" aria-live="polite"></section>
+</div>
+
+<div id="grupoInvitados" class="grupo oculto">
+<section>
+<div class="fila"><h2>Pedidos de invitados</h2><button id="verInvitados" type="button" class="enlace">Ver también los atendidos</button></div>
+<p id="invPerfil" class="vacio"></p>
+<div id="invitados" class="lista-mensajes"></div>
+</section>
+</div>
+
+<div id="grupoRoles" class="grupo oculto">
+<section>
+<h2>Roles de red</h2>
+<p class="vacio">Cada rol define la VLAN y el rol que se envían a Mist, cuántos equipos admite cada clave y cuántas claves nuevas puede generar cada persona por trimestre. Los <b>estudiantes</b> se reconocen por el listado; <b>profesores, directivos y administrativos</b>, por su unidad organizativa de Google; los <b>invitados</b> piden acceso en <b>/invitado</b> y TI los aprueba.</p>
+<div id="roles" class="roles"></div>
+</section>
+<section>
+<h2>Conexión con Google Workspace</h2>
+<p id="googleEstado" class="vacio"></p>
+<div class="acciones-ficha"><button id="verUnidades" type="button">Ver unidades organizativas</button></div>
+<ul id="unidades" class="unidades"></ul>
+<form id="probarGoogle" class="importar">
+<label>Probar con un correo<input name="correo" type="email" placeholder="docente@lev.edu.ec" required></label>
+<button type="submit">Consultar</button>
+</form>
+<p id="googleResultado" class="vacio"></p>
+</section>
 </div>
 
 <div id="grupoListado" class="grupo oculto">
@@ -561,7 +605,9 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
     'clave-extra': 'TI le dio una clave extra', 'bloqueo': 'TI bloqueó su acceso', 'desbloqueo': 'TI desbloqueó su acceso',
     'error-crear': 'Error al crear la clave', 'error-revocar': 'Error al revocar la clave',
     'acepta-politica': 'Aceptó la política de uso', 'solicitud': 'Escribió a TI', 'solicitud-aprobada': 'TI aprobó su mensaje',
-    'solicitud-resuelta': 'TI resolvió su mensaje', 'solicitud-rechazada': 'TI no aprobó su mensaje'
+    'solicitud-resuelta': 'TI resolvió su mensaje', 'solicitud-rechazada': 'TI no aprobó su mensaje',
+    'invitado-pide': 'Pidió acceso como invitado', 'invitado-aprobado': 'TI aprobó su acceso de invitado',
+    'invitado-rechazado': 'TI no aprobó su acceso de invitado', 'invitado-revocado': 'TI revocó su acceso de invitado'
   };
 
   var temporizador = null, fichaActual = null;
@@ -576,12 +622,12 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
     if (q.trim().length < 2) { ul.textContent = ''; return; }
     pedir('GET', '/admin/api/buscar?q=' + encodeURIComponent(q)).then(function(lista){
       ul.textContent = '';
-      if (!lista.length) { ul.appendChild(el('li', 'vacio', 'No hay estudiantes que coincidan.')); return; }
+      if (!lista.length) { ul.appendChild(el('li', 'vacio', 'No hay personas que coincidan. Para el personal, escribe el correo completo y se consulta en Google.')); return; }
       lista.forEach(function(x){
         var li = el('li'), b = el('button');
         b.type = 'button';
         var izq = el('span'); izq.appendChild(el('b', null, x.nombre)); izq.appendChild(document.createTextNode(' · ' + x.correo));
-        var estado = x.bloqueado ? 'Bloqueado' : (!x.habilitado ? 'Nivel no habilitado' : (x.conClave ? 'Con clave' : 'Sin clave'));
+        var estado = x.bloqueado ? 'Bloqueado' : (!x.habilitado ? 'No habilitado' : (x.conClave ? 'Con clave' : 'Sin clave'));
         b.appendChild(izq); b.appendChild(el('span', 'vacio', x.curso + ' · ' + estado));
         b.addEventListener('click', function(){ abrirFicha(x.correo); });
         li.appendChild(b); ul.appendChild(li);
@@ -620,10 +666,18 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
     if (f.curso) chips.appendChild(el('span', 'chip', f.curso));
     if (f.rol) chips.appendChild(el('span', 'chip', 'Rol ' + f.rol));
     if (f.vlan != null) chips.appendChild(el('span', 'chip', 'VLAN ' + f.vlan));
-    var estado = f.bloqueo ? ['Bloqueado', 'mal'] : (f.motivo === 'no-listado' ? ['No está en el listado', 'mal'] : (f.motivo === 'nivel' ? ['Nivel no habilitado', 'gris'] : (f.claveActiva ? ['Clave activa', 'ok'] : ['Sin clave', 'gris'])));
+    var estado = f.bloqueo ? ['Bloqueado', 'mal']
+      : f.motivo === 'sin-perfil' ? ['Sin perfil de red', 'mal']
+      : f.motivo === 'perfil-inactivo' ? ['Rol no habilitado', 'gris']
+      : f.motivo === 'nivel' ? ['Nivel no habilitado', 'gris']
+      : f.claveActiva ? ['Clave activa', 'ok'] : ['Sin clave', 'gris'];
     chips.appendChild(el('span', 'chip ' + estado[1], estado[0]));
     cab.appendChild(chips);
     c.appendChild(cab);
+    if (!f.esEstudiante) {
+      var g = f.estadoGoogle ? 'Google: ' + (f.estadoGoogle === 'activo' ? 'unidad ' + (f.unidad || '/') : 'cuenta ' + f.estadoGoogle) : 'Sin datos de Google todavía';
+      c.appendChild(el('p', 'vacio', g));
+    }
     if (f.bloqueo) c.appendChild(el('p', 'vacio', 'Bloqueado el ' + fechaIso(f.bloqueo.cuando) + ' por ' + (f.bloqueo.actor || 'TI') + (f.bloqueo.motivo ? ': ' + f.bloqueo.motivo : '')));
 
     var cuadros = el('div', 'cuadros');
@@ -654,6 +708,7 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
     });
     if (!f.bloqueo) boton('Dar 1 clave extra', null, function(){ accion('extra', 'Motivo de la clave extra (opcional):'); });
     if (f.claveActiva) boton('Revocar clave', 'peligro', function(){ accion('revocar', 'Motivo de la revocación (opcional). Sus equipos se desconectarán:'); });
+    if (!f.esEstudiante) boton('Consultar Google ahora', null, function(){ accion('refrescar'); });
     if (f.bloqueo) boton('Desbloquear acceso', null, function(){ accion('desbloquear', null, '¿Desbloquear el acceso al portal?'); });
     else boton('Bloquear acceso', 'peligro', function(){ accion('bloquear', 'Motivo del bloqueo. Se revoca su clave y no podrá generar otra:'); });
     c.appendChild(acc);
@@ -711,6 +766,180 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
       if (!r.pendientes) b.classList.add('oculto');
     }).catch(function(e){ mostrarError(e.message); }).then(function(){ b.disabled = false; });
   });
+
+  // ---------- Invitados ----------
+  var verTodosInv = false;
+  var ESTADO_INV = { pendiente: ['Pendiente', ''], aprobada: ['Aprobado', 'ok'], rechazada: ['No aprobado', 'mal'], vencida: ['Vencido', 'gris'], revocada: ['Revocado', 'mal'], caducada: ['Caducado', 'gris'] };
+  function cargarInvitados(){
+    return pedir('GET', '/admin/api/invitados' + (verTodosInv ? '?todos=1' : '')).then(function(r){
+      var pend = r.invitados.filter(function(i){ return i.estado === 'pendiente'; }).length;
+      $('numInvitados').textContent = String(pend);
+      $('numInvitados').className = 'chip' + (pend ? ' mal' : '');
+      var pf = r.perfil;
+      $('invPerfil').textContent = pf.habilitado
+        ? 'Rol Invitado: VLAN ' + pf.vlan + ', rol ' + pf.rolMist + ', ' + pf.maxDispositivos + ' equipo(s) por clave, hasta ' + pf.diasMax + ' días. Formulario público: /invitado'
+        : 'El rol Invitado no está habilitado: el formulario /invitado no recibe pedidos. Configúralo en la pestaña Roles.';
+      var cont = $('invitados'); cont.textContent = '';
+      if (!r.invitados.length) { cont.appendChild(el('p', 'vacio', verTodosInv ? 'No hay pedidos.' : 'No hay pedidos pendientes.')); return; }
+      r.invitados.forEach(function(i){
+        var caja = el('div', 'mensaje'), cab = el('div', 'cab');
+        var izq = el('span'); izq.appendChild(el('b', null, i.nombre)); izq.appendChild(document.createTextNode(' · ' + i.correo));
+        var est = ESTADO_INV[i.estado] || [i.estado, ''];
+        var der = el('span', 'vacio', 'Pedido el ' + fechaIso(i.cuando) + ' ');
+        der.appendChild(el('span', 'chip ' + est[1], est[0]));
+        cab.appendChild(izq); cab.appendChild(der); caja.appendChild(cab);
+        var datos = el('div', 'datos-inv');
+        function dato(t, v){ var d = el('div'); d.appendChild(el('span', null, t + ': ')); d.appendChild(document.createTextNode(v || '—')); datos.appendChild(d); }
+        dato('Teléfono', i.telefono); dato('Institución', i.procedencia); dato('Días pedidos', String(i.dias));
+        if (i.vence) dato(i.estado === 'aprobada' ? 'Vence' : 'Terminó', fechaIso(i.vence));
+        caja.appendChild(datos);
+        caja.appendChild(el('p', null, 'Motivo: ' + i.motivo));
+        if (i.respuesta) caja.appendChild(el('p', 'vacio', 'Respuesta: ' + i.respuesta));
+        if (i.atendida_por) caja.appendChild(el('p', 'vacio', 'Atendido por ' + i.atendida_por + ' el ' + fechaIso(i.atendida)));
+        var acc = el('div', 'acciones-ficha');
+        var hacer = function(accionInv, extra){
+          return function(){
+            var b = this; b.disabled = true;
+            var cuerpo = { id: i.id, accion: accionInv };
+            Object.keys(extra || {}).forEach(function(k){ cuerpo[k] = extra[k](); });
+            pedir('POST', '/admin/api/invitados', cuerpo).then(function(r2){ limpiarError(); avisoOk(r2.mensaje); cargarInvitados(); })
+              .catch(function(e){ b.disabled = false; mostrarError(e.message); });
+          };
+        };
+        if (i.estado === 'pendiente') {
+          var ta = el('textarea'); ta.rows = 2; ta.maxLength = 300; ta.placeholder = 'Nota para el invitado (opcional, la ve en su enlace)';
+          ta.setAttribute('aria-label', 'Nota para ' + i.nombre); caja.appendChild(ta);
+          var lDias = el('label', null, 'Días'); var nDias = el('input'); nDias.type = 'number'; nDias.min = '1'; nDias.max = '30'; nDias.value = String(i.dias);
+          lDias.appendChild(nDias); acc.appendChild(lDias);
+          var b1 = el('button', 'primario', 'Aprobar'); b1.type = 'button';
+          b1.addEventListener('click', hacer('aprobar', { dias: function(){ return Number(nDias.value); }, respuesta: function(){ return ta.value; } }));
+          var b2 = el('button', 'peligro', 'No aprobar'); b2.type = 'button';
+          b2.addEventListener('click', hacer('rechazar', { respuesta: function(){ return ta.value; } }));
+          acc.appendChild(b1); acc.appendChild(b2);
+        } else if (i.estado === 'aprobada') {
+          var b3 = el('button', 'peligro', 'Revocar acceso'); b3.type = 'button';
+          b3.addEventListener('click', function(){ if (window.confirm('¿Revocar la clave de ' + i.nombre + '? Se desconectará.')) hacer('revocar').call(this); });
+          acc.appendChild(b3);
+        }
+        if (acc.children.length) caja.appendChild(acc);
+        cont.appendChild(caja);
+      });
+    });
+  }
+  function avisoOk(texto){
+    var a = el('div', 'nueva', texto); var cont = $('invitados');
+    cont.parentNode.insertBefore(a, cont); setTimeout(function(){ a.remove(); }, 6000);
+  }
+  $('verInvitados').addEventListener('click', function(){
+    verTodosInv = !verTodosInv;
+    this.textContent = verTodosInv ? 'Ver solo los pendientes' : 'Ver también los atendidos';
+    cargarInvitados().catch(function(e){ mostrarError(e.message); });
+  });
+
+  // ---------- Roles ----------
+  function campoNum(etiqueta, valor, min, max){
+    var l = el('label', null, etiqueta), i = el('input'); i.type = 'number'; i.min = String(min); i.max = String(max);
+    i.value = valor == null ? '' : String(valor); l.appendChild(i); return { label: l, input: i };
+  }
+  function campoTexto(etiqueta, valor, ph){
+    var l = el('label', null, etiqueta), i = el('input'); i.value = valor || ''; i.placeholder = ph || ''; i.maxLength = 32;
+    l.appendChild(i); return { label: l, input: i };
+  }
+  function tarjetaRol(p, niveles){
+    var caja = el('div', 'rol'), cab = el('div', 'cab');
+    var h = el('h3', null, p.nombre);
+    var sw = el('label', 'interruptor'), chk = el('input'); chk.type = 'checkbox'; chk.checked = p.habilitado;
+    sw.appendChild(chk); sw.appendChild(document.createTextNode('Habilitado'));
+    cab.appendChild(h); cab.appendChild(sw); caja.appendChild(cab);
+    var estado = el('span', 'chip ' + (p.listo ? 'ok' : 'gris'), p.listo ? 'Activo' : 'Inactivo');
+    var lin = el('div'); lin.appendChild(estado);
+    if (p.id !== 'invitado') lin.appendChild(document.createTextNode('  ' + p.clavesActivas + ' clave(s) activa(s)'));
+    caja.appendChild(lin);
+    var campos = el('div', 'campos'), vlan = null, rol = null, uni = null, dias = null, lim = null;
+    if (p.id === 'estudiante') {
+      var vl = Object.keys(niveles).map(function(n){ return n + ' → ' + niveles[n].vlan; }).join(' · ');
+      var f1 = el('div', 'fijo', 'VLAN según el nivel: ' + vl);
+      var f2 = el('div', 'fijo', 'Rol en Mist según el curso (p. ej. 2doBGUHonestos)');
+      caja.appendChild(f1); caja.appendChild(f2);
+    } else {
+      vlan = campoNum('VLAN', p.vlan, 1, 4094); rol = campoTexto('Rol en Mist', p.rolMist, p.nombre);
+      campos.appendChild(vlan.label); campos.appendChild(rol.label);
+    }
+    var max = campoNum('Equipos por clave', p.maxDispositivos, 1, 10); campos.appendChild(max.label);
+    if (p.id === 'invitado') { dias = campoNum('Días máximos', p.diasMax, 1, 30); campos.appendChild(dias.label); }
+    else { lim = campoNum('Claves nuevas por trimestre', p.limiteClaves, 1, 20); campos.appendChild(lim.label); }
+    caja.appendChild(campos);
+    if (['profesor', 'directivo', 'administrativo'].indexOf(p.id) >= 0) {
+      var lu = el('label', null, 'Unidades organizativas de Google (una por línea; incluye sus subunidades)');
+      uni = el('textarea'); uni.value = p.unidades.join(String.fromCharCode(10)); uni.placeholder = '/Docentes';
+      lu.appendChild(uni); caja.appendChild(lu);
+    }
+    var acc = el('div', 'acciones-ficha'), guardar = el('button', 'primario', 'Guardar'); guardar.type = 'button';
+    acc.appendChild(guardar);
+    var prog = el('span', 'progreso');
+    guardar.addEventListener('click', function(){
+      guardar.disabled = true;
+      pedir('POST', '/admin/api/perfiles', {
+        id: p.id, habilitado: chk.checked, vlan: vlan ? vlan.input.value : null, rolMist: rol ? rol.input.value : null,
+        unidades: uni ? uni.value : '', maxDispositivos: Number(max.input.value),
+        limiteClaves: lim ? Number(lim.input.value) : null, diasMax: dias ? Number(dias.input.value) : null
+      }).then(function(){
+        limpiarError(); cargarRoles(); cargarInvitados().catch(function(){});
+      }).catch(function(e){ guardar.disabled = false; mostrarError(e.message); });
+    });
+    if (p.id !== 'invitado' && p.clavesActivas > 0) {
+      var aplicar = el('button', null, 'Aplicar a las claves activas'); aplicar.type = 'button';
+      aplicar.addEventListener('click', function(){
+        var que = p.id === 'estudiante' ? 'el límite de equipos' : 'el límite de equipos, la VLAN y el rol';
+        if (!window.confirm('Se cambiará en Mist ' + que + ' de las ' + p.clavesActivas + ' claves activas de ' + p.nombre + ', con los valores guardados. ¿Continuar?')) return;
+        aplicar.disabled = true;
+        var hechas = 0, errores = [];
+        function paso(desde){
+          pedir('POST', '/admin/api/perfiles/aplicar', { id: p.id, desde: desde }).then(function(r){
+            hechas += r.procesadas; errores = errores.concat(r.errores);
+            prog.textContent = 'Actualizadas ' + hechas + ' de ' + r.total + (errores.length ? ' · ' + errores.length + ' con error' : '');
+            if (r.siguiente) paso(r.siguiente);
+            else { aplicar.disabled = false; prog.textContent += ' · listo'; if (errores.length) mostrarError('No se pudo actualizar: ' + errores.slice(0, 5).map(function(x){ return x.correo + ' (' + x.error + ')'; }).join('; ')); }
+          }).catch(function(e){ aplicar.disabled = false; mostrarError(e.message); });
+        }
+        paso('');
+      });
+      acc.appendChild(aplicar);
+    }
+    acc.appendChild(prog);
+    caja.appendChild(acc);
+    if (p.actualizado) caja.appendChild(el('span', 'vacio', 'Cambiado el ' + fechaIso(p.actualizado) + (p.actor ? ' por ' + p.actor : '')));
+    return caja;
+  }
+  function cargarRoles(){
+    return pedir('GET', '/admin/api/perfiles').then(function(r){
+      var cont = $('roles'); cont.textContent = '';
+      r.perfiles.forEach(function(p){ cont.appendChild(tarjetaRol(p, r.niveles)); });
+      $('googleEstado').textContent = r.google.configurado
+        ? 'Conectado con la cuenta de servicio ' + r.google.cuenta + ', consultando como ' + r.google.admin + '.'
+        : 'Sin configurar: faltan GOOGLE_SA_EMAIL, GOOGLE_SA_KEY y GOOGLE_ADMIN en Cloudflare. Sin esto, solo los estudiantes del listado pueden generar clave.';
+    });
+  }
+  $('verUnidades').addEventListener('click', function(){
+    var b = this; b.disabled = true;
+    pedir('GET', '/admin/api/google/unidades').then(function(lista){
+      limpiarError(); var ul = $('unidades'); ul.textContent = '';
+      lista.forEach(function(u){ ul.appendChild(el('li', 'chip', u)); });
+    }).catch(function(e){ mostrarError(e.message); }).then(function(){ b.disabled = false; });
+  });
+  $('probarGoogle').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var correoG = this.elements.correo.value;
+    $('googleResultado').textContent = 'Consultando…';
+    pedir('GET', '/admin/api/google/usuario?correo=' + encodeURIComponent(correoG)).then(function(d){
+      limpiarError();
+      $('googleResultado').textContent = d.estado === 'activo'
+        ? (d.nombre || d.correo) + ' · unidad ' + d.unidad + ' · rol: ' + d.perfil
+        : d.correo + ' · cuenta ' + d.estado;
+    }).catch(function(e){ $('googleResultado').textContent = ''; mostrarError(e.message); });
+  });
+  cargarRoles().catch(function(e){ mostrarError(e.message); });
+  cargarInvitados().catch(function(e){ mostrarError(e.message); });
 
   // ---------- Mensajes y aviso ----------
   var verAtendidos = false;

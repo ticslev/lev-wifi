@@ -85,6 +85,11 @@ export async function crearClave(env, datos) {
   return llamar(env, 'POST', `${sitio(env)}/psks`, { ...datos, ssid: env.MIST_SSID });
 }
 
+// Cambia campos de una clave del portal (límite de equipos, VLAN, rol).
+export async function actualizarClave(env, id, datos) {
+  return llamar(env, 'PUT', `${sitio(env)}/psks/${encodeURIComponent(id)}`, datos);
+}
+
 export async function borrarClave(env, id) {
   // Comprueba primero que sea una clave de prueba.
   const clave = await llamar(env, 'GET', `${sitio(env)}/psks/${encodeURIComponent(id)}`);

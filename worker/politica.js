@@ -4,16 +4,16 @@
 //
 // Borrador para revisar con la rectoría antes de publicarlo.
 
-export const VERSION = '2027-01';
+export const VERSION = '2027-02';
 
 export const POLITICA = [
   {
     titulo: 'Tu clave es personal',
-    texto: 'La clave WiFi está ligada a tu cuenta del colegio. No la compartas ni uses la de otra persona. Sirve para un máximo de 2 dispositivos tuyos.',
+    texto: 'La clave WiFi está ligada a tu cuenta del colegio o, si eres invitado, a tu pedido de acceso. No la compartas ni uses la de otra persona. Sirve solo para la cantidad de equipos que indica el portal para tu rol.',
   },
   {
     titulo: 'Uso académico y filtros',
-    texto: 'La red es para actividades del colegio. Aplica los filtros de contenido de tu curso. Está prohibido usar VPN, proxys u otros programas para saltar esos filtros.',
+    texto: 'La red es para actividades del colegio. Aplica los filtros de contenido de tu curso o perfil. Está prohibido usar VPN, proxys u otros programas para saltar esos filtros.',
   },
   {
     titulo: 'Qué registra el colegio',

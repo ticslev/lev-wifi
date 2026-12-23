@@ -1,10 +1,12 @@
-// Lógica común de las claves de estudiantes: la usan el portal (el propio
+// Lógica común de las claves (estudiantes y personal): la usan el portal (el propio
 // estudiante) y la consola (TI generando, revocando o dando claves extra).
 
 import { uno, todos, ejecutar, registrarEvento } from './db.js';
 import { reglaDe, rolMist, etiquetaCurso, limites } from './reglas.js';
+import { leerPerfiles, perfilPorUnidad, perfilListo, datosPersonal } from './perfiles.js';
 import { generarClave } from './clave.js';
 import { ErrorMist, crearClave, borrarClavePortal } from './mist.js';
+import { googleConfigurado } from './google.js';
 
 export const MOTIVOS = {
   primera: 'Primer registro',
@@ -27,13 +29,18 @@ export function nombreBonito(texto) {
     .replace(/(^|\s)(\p{L})/gu, (m, esp, letra) => esp + letra.toLocaleUpperCase('es'));
 }
 
-// Todo lo que hace falta saber de un estudiante para generar o mostrar su clave.
+// Todo lo que hace falta saber de una cuenta (estudiante o personal) para
+// generar o mostrar su clave: perfil, VLAN, rol de Mist, límites y clave activa.
 export async function situacion(env, correo, nombreSesion = null) {
-  const lim = limites(env);
+  const perfiles = await leerPerfiles(env);
   const est = await uno(env.DB, 'SELECT nombre, nivel, paralelo FROM estudiantes WHERE correo = ?', correo);
+  const pers = est ? null : await datosPersonal(env, correo);
+  const perfil = est ? perfiles.estudiante : pers && pers.estado === 'activo' ? perfilPorUnidad(perfiles, pers.unidad) : null;
+  const lim = perfil || perfiles.estudiante;
+
   const bloqueo = await uno(env.DB, 'SELECT cuando, actor, motivo FROM bloqueos WHERE correo = ?', correo);
   const desde = desdeVentana(env);
-  // Las claves que genera TI no cuentan para el límite del estudiante.
+  // Las claves que genera TI no cuentan para el límite.
   const usadas = await uno(
     env.DB,
     "SELECT COUNT(*) AS n FROM claves WHERE correo = ? AND creada >= ? AND COALESCE(motivo, '') <> ?",
@@ -42,15 +49,22 @@ export async function situacion(env, correo, nombreSesion = null) {
   const extras = await uno(env.DB, 'SELECT COUNT(*) AS n FROM extras WHERE correo = ? AND cuando >= ?', correo, desde);
   const activa = await uno(
     env.DB,
-    'SELECT id, creada, nombre_mist FROM claves WHERE correo = ? AND revocada IS NULL ORDER BY creada DESC LIMIT 1',
+    'SELECT id, creada, nombre_mist, perfil FROM claves WHERE correo = ? AND revocada IS NULL ORDER BY creada DESC LIMIT 1',
     correo
   );
-  const nombre = nombreSesion || (activa && activa.nombre_mist) || nombreBonito(est && est.nombre) || correo.split('@')[0];
+  const nombre = nombreSesion || (activa && activa.nombre_mist) || nombreBonito(est && est.nombre) || (pers && pers.nombre) || correo.split('@')[0];
+  const curso = est ? etiquetaCurso(est.nivel, est.paralelo) : null;
   const base = {
     correo,
     nombre,
     nombreListado: est ? est.nombre : null,
     red: env.MIST_SSID || '',
+    perfil: perfil ? perfil.id : null,
+    perfilNombre: perfil ? perfil.nombre : null,
+    etiqueta: curso || (perfil ? perfil.nombre : null),
+    curso,
+    unidad: pers ? pers.unidad : null,
+    estadoGoogle: pers ? pers.estado : null,
     maxDispositivos: lim.maxDispositivos,
     limite: lim.limiteClaves + (extras ? extras.n : 0),
     extras: extras ? extras.n : 0,
@@ -58,22 +72,23 @@ export async function situacion(env, correo, nombreSesion = null) {
     activa,
     bloqueo,
   };
-  if (!est) return { ...base, permitido: false, motivo: 'no-listado' };
-  const curso = etiquetaCurso(est.nivel, est.paralelo);
-  const regla = reglaDe(est.nivel);
-  if (!regla) return { ...base, curso, nivel: est.nivel, paralelo: est.paralelo, permitido: false, motivo: 'nivel' };
-  if (bloqueo) {
-    return { ...base, curso, nivel: est.nivel, paralelo: est.paralelo, rol: rolMist(est.nivel, est.paralelo), vlan: regla.vlan, permitido: false, motivo: 'bloqueado' };
+  if (!perfil) return { ...base, permitido: false, motivo: 'sin-perfil' };
+  if (!perfilListo(perfil)) return { ...base, permitido: false, motivo: 'perfil-inactivo' };
+
+  let rol;
+  let vlan;
+  if (est) {
+    const regla = reglaDe(est.nivel);
+    if (!regla) return { ...base, nivel: est.nivel, paralelo: est.paralelo, permitido: false, motivo: 'nivel' };
+    rol = rolMist(est.nivel, est.paralelo);
+    vlan = regla.vlan;
+  } else {
+    rol = perfil.rolMist;
+    vlan = perfil.vlan;
   }
-  return {
-    ...base,
-    curso,
-    nivel: est.nivel,
-    paralelo: est.paralelo,
-    rol: rolMist(est.nivel, est.paralelo),
-    vlan: regla.vlan,
-    permitido: true,
-  };
+  const datos = { ...base, nivel: est ? est.nivel : null, paralelo: est ? est.paralelo : null, rol, vlan };
+  if (bloqueo) return { ...datos, permitido: false, motivo: 'bloqueado' };
+  return { ...datos, permitido: true };
 }
 
 export async function revocarClave(env, id, motivo, actor, correo) {
@@ -101,7 +116,7 @@ export async function crearClaveEstudiante(env, s, motivoClave, actor) {
     max_usage: s.maxDispositivos,
     vlan_id: s.vlan,
     role: s.rol,
-    note: `lev-wifi · ${s.curso}`,
+    note: `lev-wifi · ${s.etiqueta}`,
   };
 
   // Primero se borra la clave anterior (así el nombre en Mist queda libre y
@@ -146,8 +161,8 @@ export async function crearClaveEstudiante(env, s, motivoClave, actor) {
 
   await ejecutar(
     env.DB,
-    'INSERT INTO claves (id, correo, nombre_mist, rol, vlan, creada, motivo) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    creada.id, s.correo, creada.name || datos.name, s.rol, s.vlan, ahora, motivo
+    'INSERT INTO claves (id, correo, nombre_mist, rol, vlan, creada, motivo, perfil) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    creada.id, s.correo, creada.name || datos.name, s.rol, s.vlan, ahora, motivo, s.perfil
   );
   await registrarEvento(env.DB, {
     correo: s.correo, actor, accion: s.activa ? 'clave-nueva' : 'clave-primera',
@@ -163,8 +178,8 @@ export async function revocarRetirados(env, actor = 'automático') {
   const filas = await todos(
     env.DB,
     `SELECT id, correo FROM claves
-      WHERE revocada IS NULL AND correo NOT IN (SELECT correo FROM estudiantes)
-      LIMIT 12`
+      WHERE revocada IS NULL AND perfil = 'estudiante' AND correo NOT IN (SELECT correo FROM estudiantes)
+      LIMIT 8`
   );
   let revocadas = 0;
   const errores = [];
@@ -178,7 +193,44 @@ export async function revocarRetirados(env, actor = 'automático') {
   }
   const quedan = await uno(
     env.DB,
-    'SELECT COUNT(*) AS n FROM claves WHERE revocada IS NULL AND correo NOT IN (SELECT correo FROM estudiantes)'
+    "SELECT COUNT(*) AS n FROM claves WHERE revocada IS NULL AND perfil = 'estudiante' AND correo NOT IN (SELECT correo FROM estudiantes)"
   );
   return { revocadas, errores, pendientes: quedan ? quedan.n : 0 };
+}
+
+// Revisa en Google las cuentas del personal con clave activa (cada 12 horas
+// como máximo): si la cuenta ya no existe, está suspendida o cambió de
+// perfil, revoca la clave. Pocas por vez, igual que los retiros.
+export async function revisarPersonal(env, actor = 'automático') {
+  if (!googleConfigurado(env)) return { revisadas: 0, revocadas: 0, errores: [] };
+  const hace12 = new Date(Date.now() - 12 * 3600 * 1000).toISOString();
+  const filas = await todos(
+    env.DB,
+    `SELECT c.id, c.correo, c.perfil FROM claves c LEFT JOIN personal p ON p.correo = c.correo
+      WHERE c.revocada IS NULL AND c.perfil <> 'estudiante' AND (p.verificado IS NULL OR p.verificado < ?)
+      LIMIT 5`,
+    hace12
+  );
+  if (!filas.length) return { revisadas: 0, revocadas: 0, errores: [] };
+  const perfiles = await leerPerfiles(env);
+  let revocadas = 0;
+  const errores = [];
+  for (const f of filas) {
+    try {
+      const pers = await datosPersonal(env, f.correo, { forzar: true });
+      const p = pers && pers.estado === 'activo' ? perfilPorUnidad(perfiles, pers.unidad) : null;
+      let motivo = null;
+      if (!pers || pers.estado === 'no-existe') motivo = 'La cuenta ya no existe en Google';
+      else if (pers.estado === 'suspendido') motivo = 'La cuenta está suspendida en Google';
+      else if (!p) motivo = 'Su unidad de Google ya no tiene perfil de red';
+      else if (p.id !== f.perfil) motivo = `Cambió de perfil (ahora ${p.nombre})`;
+      if (motivo) {
+        await revocarClave(env, f.id, motivo, actor, f.correo);
+        revocadas++;
+      }
+    } catch (e) {
+      errores.push({ correo: f.correo, error: String(e.message || e) });
+    }
+  }
+  return { revisadas: filas.length, revocadas, errores };
 }

@@ -7,7 +7,8 @@
 
 import { asegurarEsquema, ejecutar, registrarEvento } from './db.js';
 import { faltantes, listarTodosClientes, nombresDeAps } from './mist.js';
-import { revocarRetirados } from './claves.js';
+import { revocarRetirados, revisarPersonal } from './claves.js';
+import { mantenerInvitados } from './invitados.js';
 
 const DIAS_RETENCION = 180;
 
@@ -64,8 +65,13 @@ export async function tareaProgramada(event, env) {
     if (r.revocadas || r.errores.length) {
       await registrarEvento(env.DB, { actor: 'automático', accion: 'revocar-retirados', detalle: r });
     }
+    const rp = await revisarPersonal(env);
+    if (rp.revocadas || rp.errores.length) {
+      await registrarEvento(env.DB, { actor: 'automático', accion: 'revisar-personal', detalle: rp });
+    }
     await limpiarEquiposViejos(env);
   } else {
     await sincronizarEquipos(env);
+    await mantenerInvitados(env);
   }
 }

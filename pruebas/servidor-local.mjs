@@ -13,6 +13,7 @@
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
 import { readFile } from 'node:fs/promises';
+import { generateKeyPairSync } from 'node:crypto';
 import worker from '../worker/index.js';
 
 // ---------- D1 imitado con SQLite ----------
@@ -94,6 +95,7 @@ globalThis.fetch = async (entrada, op = {}) => {
       if (i < 0) return r({ detail: 'not found' }, 404);
       if (op.method === 'GET') return r(claves[i]);
       if (op.method === 'DELETE') { claves.splice(i, 1); return new Response('', { status: 200 }); }
+      if (op.method === 'PUT') { Object.assign(claves[i], JSON.parse(op.body)); return r(claves[i]); }
     }
     if (url.pathname === '/api/v1/sites/site1/stats/clients') {
       // Simula un celular conectado con cada clave creada por el portal.
@@ -111,8 +113,37 @@ globalThis.fetch = async (entrada, op = {}) => {
     }
     return r({ detail: 'not found' }, 404);
   }
+  // --- Google Workspace simulado (cuenta de servicio + Directory) ---
+  if (url.host === 'oauth2.googleapis.com' && url.pathname === '/token') {
+    const jwt = new URLSearchParams(String(op.body)).get('assertion') || '';
+    const datos = JSON.parse(Buffer.from(jwt.split('.')[1] || '', 'base64url').toString() || '{}');
+    if (datos.sub !== 'admin@lev.edu.ec' || !String(datos.scope).includes('admin.directory.user.readonly')) return r({ error: 'unauthorized_client' }, 401);
+    return r({ access_token: 'google-de-prueba', expires_in: 3600 });
+  }
+  if (url.host === 'admin.googleapis.com') {
+    if (op.headers?.Authorization !== 'Bearer google-de-prueba') return r({ error: { message: 'auth' } }, 401);
+    if (url.pathname.endsWith('/orgunits')) {
+      return r({ organizationUnits: ['/Docentes', '/Docentes/Básica', '/Docentes/Bachillerato', '/Directivos', '/Administrativos', '/Estudiantes'].map((u) => ({ orgUnitPath: u })) });
+    }
+    const m = url.pathname.match(/\/users\/([^/]+)$/);
+    if (m) {
+      const correo = decodeURIComponent(m[1]);
+      const u = USUARIOS_GOOGLE[correo];
+      if (!u) return r({ error: { message: 'Resource Not Found: userKey' } }, 404);
+      return r({ primaryEmail: correo, name: { fullName: u[0] }, orgUnitPath: u[1], suspended: !!u[2] });
+    }
+  }
   return fetchReal(entrada, op);
 };
+
+const USUARIOS_GOOGLE = {
+  'docente.prueba@lev.edu.ec': ['Docente Prueba', '/Docentes/Básica'],
+  'directora@lev.edu.ec': ['Directora Prueba', '/Directivos'],
+  'secretaria@lev.edu.ec': ['Secretaría Prueba', '/Administrativos'],
+  'suspendido@lev.edu.ec': ['Cuenta Suspendida', '/Docentes', true],
+  'estudiante.prueba@lev.edu.ec': ['Estudiante Prueba', '/Estudiantes'],
+};
+const llaveGoogle = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({ type: 'pkcs8', format: 'pem' });
 
 const env = {
   ACCESS_TEAM: TEAM, ACCESS_AUD: AUD, ADMINS: CORREO,
@@ -131,6 +162,11 @@ const env = {
       } catch { return new Response('', { status: 404 }); }
     },
   },
+  ...(process.env.SIN_GOOGLE === '1' ? {} : {
+    GOOGLE_SA_EMAIL: 'lev-wifi@proyecto.iam.gserviceaccount.com',
+    GOOGLE_SA_KEY: llaveGoogle.replace(/\n/g, '\\n'),
+    GOOGLE_ADMIN: 'admin@lev.edu.ec',
+  }),
   SESSION_SECRET: 'secreto-local-de-prueba-con-mas-de-32-caracteres',
   DEV_EMAIL: process.env.DEV_EMAIL || 'estudiante.prueba@lev.edu.ec',
   DEV_NOMBRE: process.env.DEV_NOMBRE || 'Estudiante Prueba',

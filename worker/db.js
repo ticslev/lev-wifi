@@ -92,14 +92,76 @@ const ESQUEMA = [
     cuando TEXT,
     actor TEXT
   )`,
+  // Perfiles de red (roles): VLAN, rol en Mist, unidades de Google y límites.
+  // Se editan en la consola, pestaña «Roles».
+  `CREATE TABLE IF NOT EXISTS perfiles (
+    id TEXT PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    orden INTEGER NOT NULL,
+    habilitado INTEGER NOT NULL DEFAULT 0,
+    vlan INTEGER,
+    rol_mist TEXT,
+    unidades TEXT,
+    max_dispositivos INTEGER NOT NULL DEFAULT 1,
+    limite_claves INTEGER NOT NULL DEFAULT 3,
+    dias_max INTEGER,
+    actualizado TEXT,
+    actor TEXT
+  )`,
+  `INSERT OR IGNORE INTO perfiles (id, nombre, orden, habilitado, max_dispositivos, limite_claves, dias_max) VALUES
+    ('estudiante', 'Estudiante', 1, 1, 1, 3, NULL),
+    ('profesor', 'Profesor', 2, 0, 2, 3, NULL),
+    ('directivo', 'Directivo', 3, 0, 2, 3, NULL),
+    ('administrativo', 'Administrativo', 4, 0, 2, 3, NULL),
+    ('invitado', 'Invitado', 5, 0, 1, 1, 7)`,
+  // Personal (cuentas que no están en el listado de estudiantes): la unidad
+  // organizativa de Google, consultada como máximo cada 12 horas.
+  `CREATE TABLE IF NOT EXISTS personal (
+    correo TEXT PRIMARY KEY,
+    nombre TEXT,
+    unidad TEXT,
+    estado TEXT NOT NULL,
+    verificado TEXT NOT NULL
+  )`,
+  // Pedidos de acceso de invitados (formulario público, aprobación de TI).
+  // token guarda el SHA-256 del enlace privado del invitado, no el enlace.
+  `CREATE TABLE IF NOT EXISTS invitados (
+    id INTEGER PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    nombre TEXT NOT NULL,
+    correo TEXT NOT NULL,
+    telefono TEXT,
+    procedencia TEXT,
+    motivo TEXT NOT NULL,
+    dias INTEGER NOT NULL,
+    cuando TEXT NOT NULL,
+    origen TEXT,
+    estado TEXT NOT NULL DEFAULT 'pendiente',
+    respuesta TEXT,
+    atendida TEXT,
+    atendida_por TEXT,
+    clave_id TEXT,
+    vence TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS invitados_estado ON invitados (estado, cuando)`,
+  `CREATE INDEX IF NOT EXISTS invitados_origen ON invitados (origen, cuando)`,
 ];
+
+// Columnas agregadas después de la primera versión.
+async function migrar(db) {
+  const cols = await db.prepare('PRAGMA table_info(claves)').all();
+  const nombres = new Set((cols.results || []).map((c) => c.name));
+  if (!nombres.has('perfil')) {
+    await db.prepare("ALTER TABLE claves ADD COLUMN perfil TEXT NOT NULL DEFAULT 'estudiante'").run();
+  }
+}
 
 let listo = null;
 
 export function asegurarEsquema(db) {
   if (!db) throw new Error('Falta el binding DB (base D1 lev-wifi) en wrangler.jsonc');
   if (!listo) {
-    listo = db.batch(ESQUEMA.map((sql) => db.prepare(sql))).catch((e) => {
+    listo = db.batch(ESQUEMA.map((sql) => db.prepare(sql))).then(() => migrar(db)).catch((e) => {
       listo = null;
       throw e;
     });
