@@ -217,7 +217,68 @@ ol.historial span{font-size:12px;color:var(--texto)}
 nav.inferior{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(480px,100%);height:68px;background:#fff;border-top:1px solid var(--borde);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));z-index:10}
 nav.inferior a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:var(--suave);font-size:11px;font-weight:600}
 nav.inferior a[aria-current=page]{color:var(--morado);font-weight:700}
-@media (min-width:600px){.app{box-shadow:0 0 0 1px var(--borde)}}
+@media (min-width:600px) and (max-width:899px){.app{box-shadow:0 0 0 1px var(--borde)}}
+.nav-marca,nav.inferior a.nav-cuenta{display:none}
+@media (min-width:900px){
+body{background:var(--lavanda)}
+.app{max-width:none;min-height:100vh}
+.app.con-nav{display:grid;grid-template-columns:264px minmax(0,1fr);align-items:start}
+.app.con-nav>section{grid-column:2;grid-row:1}
+nav.inferior{position:sticky;top:0;left:auto;transform:none;width:auto;height:100vh;grid-column:1;grid-row:1;border-top:0;border-right:1px solid var(--borde);display:flex;flex-direction:column;gap:4px;padding:24px 16px}
+nav.inferior a{flex-direction:row;justify-content:flex-start;gap:12px;min-height:46px;padding:0 14px;border-radius:12px;font-size:14px}
+nav.inferior a:hover{background:#f6f2ff;color:var(--osc)}
+nav.inferior a[aria-current=page]{background:#efe7ff}
+.nav-marca{display:flex;align-items:center;gap:10px;padding:0 8px 24px}
+.nav-marca img{width:52px;height:33px;object-fit:contain}
+.nav-marca small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
+.nav-marca span{font-size:15px;font-weight:700;color:var(--osc)}
+nav.inferior a.nav-cuenta{display:flex;margin-top:auto;min-height:68px;padding:12px 10px}
+nav.inferior a.nav-cuenta .avatar{width:38px;height:38px;font-size:15px}
+.nav-persona{display:flex;flex-direction:column;min-width:0}
+.nav-persona b{font-size:13px;color:var(--osc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav-persona small{font-size:11px;font-weight:500;color:var(--suave);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vista{width:100%;max-width:1040px;margin:0 auto;padding:40px 48px 56px;gap:18px}
+.vista.sin-nav{padding-bottom:48px}
+h1{font-size:28px}
+.app.con-nav .cabecera .volver{display:none}
+.tarjeta{padding:22px;border-radius:20px}
+#vista-inicio .saludo .avatar{display:none}
+#conClave{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px 28px;align-items:start}
+#conClave .clave-fila{display:contents}
+#conClave .qr{width:200px;height:200px;grid-column:1;grid-row:1/span 3}
+#conClave .red,#conClave .frase-caja,#conClave .dos{grid-column:2}
+#conClave .frase{font-size:24px}
+#conClave .dos{max-width:420px}
+#atajos{grid-template-columns:repeat(4,minmax(0,1fr))}
+#eqLista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#eqLista .vacio-caja{grid-column:1/-1}
+#eqAnteriores{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cuidado{flex-direction:row;align-items:center;gap:20px}
+.cuidado .boton{width:auto;flex:none}
+.guia{min-height:240px}
+ol.pasos-guia{max-width:calc(100% - 200px)}
+.ilustracion-guia{width:170px;height:150px;right:28px;bottom:28px}
+.pestanas{max-width:440px}
+#ayudaClave,#ayudaTi{max-width:720px}
+#vista-cuenta{max-width:820px}
+#vista-politica{max-width:820px}
+#vista-bienvenida{max-width:1040px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto auto;gap:20px 28px;align-content:start}
+#vista-bienvenida .saludo{grid-column:1/-1}
+#vista-bienvenida .bienvenida{grid-column:1;grid-row:2/span 2;min-height:420px;padding:36px;align-self:stretch}
+#vista-bienvenida .bienvenida h1{font-size:38px;max-width:300px}
+#vista-bienvenida .correo{max-width:300px}
+#vista-bienvenida .ilustracion-cel{width:160px;height:212px;right:32px;top:auto;bottom:32px}
+#vista-bienvenida .tarjeta{grid-column:2;grid-row:2}
+#vista-bienvenida .empuja{grid-column:2;grid-row:3;margin-top:0}
+#vista-entrar{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);min-height:100vh}
+#vista-entrar .hero{min-height:100vh;padding:48px 56px;overflow:hidden}
+#vista-entrar .hero h1{margin-top:auto;font-size:54px;max-width:520px}
+#vista-entrar .hero p{font-size:17px;max-width:420px;margin-bottom:auto}
+#vista-entrar .ilustracion{position:static;align-self:flex-end;width:300px;height:334px;margin:-40px 0 24px}
+#vista-entrar .hoja{margin:0;border-radius:0;padding:56px;justify-content:center;align-items:center}
+#vista-entrar .hoja>*{width:100%;max-width:440px}
+#vista-entrar .empuja{margin-top:8px}
+}
 `;
 
 const SCRIPT = `
@@ -305,7 +366,9 @@ const SCRIPT = `
   function mostrar(){
     var v = destino();
     VISTAS.forEach(function(x){ ver('vista-' + x, x === v); });
-    ver('nav', !!datos && v !== 'bienvenida' && v !== 'entrar');
+    var conNav = !!datos && v !== 'bienvenida' && v !== 'entrar';
+    ver('nav', conNav);
+    document.querySelector('.app').classList.toggle('con-nav', conNav);
     var links = document.querySelectorAll('nav.inferior a');
     for (var i = 0; i < links.length; i++) {
       if (links[i].getAttribute('data-vista') === v) links[i].setAttribute('aria-current', 'page');
@@ -565,6 +628,9 @@ export function paginaPortal(nonce) {
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#2a1454">
 <title>WiFi del Lev</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="preload" href="/fuentes/sora.woff2" as="font" type="font/woff2" crossorigin>
 <style nonce="${nonce}">${ESTILOS}</style>
 </head>
@@ -652,7 +718,7 @@ ${CELULAR_WIFI}
 <div class="stat"><span class="suave">Equipos conectados</span><strong><span id="statEquipos">0</span> <small>de <span class="t-max">2</span></small></strong><span class="barra"><i id="barraEquipos"></i></span></div>
 <div class="stat"><span class="suave">Claves nuevas</span><strong><span id="statLibres">0</span> <small>de <span class="t-limite">3</span> libres</small></strong><span class="barra oro"><i id="barraLibres"></i></span></div>
 </div>
-<div class="dos">
+<div id="atajos" class="dos">
 <a class="atajo" href="#equipos">${icono('telefono')}Mis dispositivos</a>
 <a class="atajo" href="#guias">${icono('guia')}Cómo conectarme</a>
 <a class="atajo" href="#ayuda-ti">${icono('ayuda')}Pedir ayuda</a>
@@ -745,10 +811,12 @@ ${encabezado('Mi cuenta')}
 </section>
 
 <nav id="nav" class="inferior oculto" aria-label="Secciones">
+<div class="nav-marca"><img src="/img/logo-lev.png" alt=""><div><small>Lev Vygotsky</small><span>WiFi del Lev</span></div></div>
 <a href="#inicio" data-vista="inicio">${icono('wifi')}Mi WiFi</a>
 <a href="#equipos" data-vista="equipos">${icono('telefono')}Equipos</a>
 <a href="#guias" data-vista="guias">${icono('guia')}Guías</a>
 <a href="#ayuda" data-vista="ayuda">${icono('ayuda')}Ayuda</a>
+<a class="nav-cuenta" href="#cuenta" data-vista="cuenta"><span class="avatar t-inicial">?</span><span class="nav-persona"><b class="t-nombre"></b><small class="t-correo"></small></span></a>
 </nav>
 </div>
 <script nonce="${nonce}">${icoScript}${SCRIPT}</script>

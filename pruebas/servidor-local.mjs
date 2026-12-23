@@ -124,7 +124,7 @@ const env = {
     async fetch(pedido) {
       const ruta = new URL(pedido.url).pathname;
       if (ruta.includes('..')) return new Response('', { status: 404 });
-      const tipos = { woff2: 'font/woff2', png: 'image/png', svg: 'image/svg+xml' };
+      const tipos = { woff2: 'font/woff2', png: 'image/png', svg: 'image/svg+xml', ico: 'image/x-icon' };
       try {
         const datos = await readFile(new URL('../public' + ruta, import.meta.url));
         return new Response(datos, { headers: { 'Content-Type': tipos[ruta.split('.').pop()] || 'application/octet-stream' } });

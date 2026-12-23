@@ -90,7 +90,7 @@ async function portal(request, env, url) {
   if (ruta === '/robots.txt') return textoPlano('User-agent: *\nDisallow: /\n', 200);
 
   // Fuente y logo (carpeta public/, servida por Workers Assets).
-  if ((ruta.startsWith('/fuentes/') || ruta.startsWith('/img/')) && env.ASSETS && request.method === 'GET') {
+  if ((ruta.startsWith('/fuentes/') || ruta.startsWith('/img/') || ruta === '/favicon.ico') && env.ASSETS && request.method === 'GET') {
     const r = await env.ASSETS.fetch(request);
     if (r.ok) {
       const cabeceras = new Headers(r.headers);
