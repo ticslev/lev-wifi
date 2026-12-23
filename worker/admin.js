@@ -7,7 +7,7 @@ import {
   faltantes, listarClaves, crearClave, borrarClave, listarClientes, listarTodosClientes, esDePrueba, obtenerClave,
 } from './mist.js';
 import { asegurarEsquema, todos, uno, ejecutar, registrarEvento } from './db.js';
-import { situacion, crearClaveEstudiante, revocarClave, revocarRetirados, nombreBonito } from './claves.js';
+import { TIPOS_EQUIPO, situacion, crearClaveEstudiante, revocarClave, revocarRetirados, nombreBonito } from './claves.js';
 import { sincronizarEquipos } from './sincronizar.js';
 import { normalizarNivel, reglaDe, rolMist, etiquetaCurso, NIVELES } from './reglas.js';
 import { leerPerfiles, guardarPerfil, perfilPorUnidad, perfilListo, datosPersonal, PERSONAL } from './perfiles.js';
@@ -209,7 +209,7 @@ async function ficha(env, correo, conFrase) {
     if (!alguna && !s.estadoGoogle) return error('Ese correo no está en el listado, no tiene claves y no se encontró en Google', 404);
   }
   const [claves, equipos, eventos] = await Promise.all([
-    todos(env.DB, 'SELECT id, nombre_mist, rol, vlan, creada, motivo, revocada, motivo_revocacion FROM claves WHERE correo = ? ORDER BY creada DESC LIMIT 50', correo),
+    todos(env.DB, 'SELECT id, nombre_mist, rol, vlan, creada, motivo, revocada, motivo_revocacion, equipos FROM claves WHERE correo = ? ORDER BY creada DESC LIMIT 50', correo),
     todos(env.DB, 'SELECT mac, clave_id, nombre, fabricante, modelo, familia, so, ap, primera, ultima FROM dispositivos WHERE correo = ? ORDER BY ultima DESC LIMIT 50', correo),
     todos(env.DB, 'SELECT cuando, actor, accion, detalle FROM eventos WHERE correo = ? ORDER BY cuando DESC LIMIT 30', correo),
   ]);
@@ -242,6 +242,7 @@ async function ficha(env, correo, conFrase) {
     claveActiva: s.activa ? { id: s.activa.id, creada: s.activa.creada, nombreMist: s.activa.nombre_mist, frase } : null,
     claves: claves.map((k) => ({
       creada: k.creada, motivo: k.motivo, nombreMist: k.nombre_mist, rol: k.rol, vlan: k.vlan,
+      equipos: k.equipos ? JSON.parse(k.equipos).map((t) => TIPOS_EQUIPO[t] || t).join(', ') : null,
       revocada: k.revocada, motivoRevocacion: k.motivo_revocacion, activa: !k.revocada,
     })),
     equipos: equipos.map((d) => ({

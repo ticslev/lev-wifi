@@ -8,6 +8,9 @@ import { generarClave } from './clave.js';
 import { ErrorMist, crearClave, borrarClavePortal } from './mist.js';
 import { googleConfigurado } from './google.js';
 
+// Tipos de equipo que se eligen al pedir la clave.
+export const TIPOS_EQUIPO = { celular: 'Celular', tableta: 'Tablet', computadora: 'Computadora', otro: 'Otro equipo' };
+
 export const MOTIVOS = {
   primera: 'Primer registro',
   compartida: 'La compartió o cree que alguien más la tiene',
@@ -49,7 +52,7 @@ export async function situacion(env, correo, nombreSesion = null) {
   const extras = await uno(env.DB, 'SELECT COUNT(*) AS n FROM extras WHERE correo = ? AND cuando >= ?', correo, desde);
   const activa = await uno(
     env.DB,
-    'SELECT id, creada, nombre_mist, perfil FROM claves WHERE correo = ? AND revocada IS NULL ORDER BY creada DESC LIMIT 1',
+    'SELECT id, creada, nombre_mist, perfil, equipos FROM claves WHERE correo = ? AND revocada IS NULL ORDER BY creada DESC LIMIT 1',
     correo
   );
   const nombre = nombreSesion || (activa && activa.nombre_mist) || nombreBonito(est && est.nombre) || (pers && pers.nombre) || correo.split('@')[0];
@@ -104,7 +107,7 @@ export async function revocarClave(env, id, motivo, actor, correo) {
 // Crea la clave en Mist (borrando antes la anterior) y la registra en D1.
 // No revisa límites: eso lo decide quien llama.
 // Devuelve { frase, creada } o lanza un Error con un mensaje para mostrar.
-export async function crearClaveEstudiante(env, s, motivoClave, actor) {
+export async function crearClaveEstudiante(env, s, motivoClave, actor, equipos = []) {
   const motivo = MOTIVOS[motivoClave] || MOTIVOS.cambio;
   const ahora = new Date().toISOString();
   const frase = generarClave();
@@ -116,7 +119,7 @@ export async function crearClaveEstudiante(env, s, motivoClave, actor) {
     max_usage: s.maxDispositivos,
     vlan_id: s.vlan,
     role: s.rol,
-    note: `lev-wifi · ${s.etiqueta}`,
+    note: `lev-wifi · ${s.etiqueta}${equipos.length ? ' · ' + equipos.map((t) => TIPOS_EQUIPO[t]).join(', ') : ''}`,
   };
 
   // Primero se borra la clave anterior (así el nombre en Mist queda libre y
@@ -161,12 +164,12 @@ export async function crearClaveEstudiante(env, s, motivoClave, actor) {
 
   await ejecutar(
     env.DB,
-    'INSERT INTO claves (id, correo, nombre_mist, rol, vlan, creada, motivo, perfil) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    creada.id, s.correo, creada.name || datos.name, s.rol, s.vlan, ahora, motivo, s.perfil
+    'INSERT INTO claves (id, correo, nombre_mist, rol, vlan, creada, motivo, perfil, equipos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    creada.id, s.correo, creada.name || datos.name, s.rol, s.vlan, ahora, motivo, s.perfil, equipos.length ? JSON.stringify(equipos) : null
   );
   await registrarEvento(env.DB, {
     correo: s.correo, actor, accion: s.activa ? 'clave-nueva' : 'clave-primera',
-    detalle: { id: creada.id, rol: s.rol, vlan: s.vlan, motivo },
+    detalle: { id: creada.id, rol: s.rol, vlan: s.vlan, motivo, equipos },
   });
   return { frase, creada: ahora };
 }

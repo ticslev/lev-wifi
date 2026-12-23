@@ -154,6 +154,10 @@ async function migrar(db) {
   if (!nombres.has('perfil')) {
     await db.prepare("ALTER TABLE claves ADD COLUMN perfil TEXT NOT NULL DEFAULT 'estudiante'").run();
   }
+  // Tipos de equipo que la persona dijo que usaría con la clave (JSON: ["celular"]).
+  if (!nombres.has('equipos')) {
+    await db.prepare('ALTER TABLE claves ADD COLUMN equipos TEXT').run();
+  }
 }
 
 let listo = null;

@@ -724,9 +724,9 @@ ul.unidades li{margin:0}
 
     c.appendChild(el('h4', null, 'Historial de claves'));
     if (f.claves.length) {
-      c.appendChild(tabla(['Creada', 'Motivo', 'Nombre en Mist', 'Rol', 'VLAN', 'Estado'],
+      c.appendChild(tabla(['Creada', 'Motivo', 'Para', 'Nombre en Mist', 'Rol', 'VLAN', 'Estado'],
         f.claves.map(function(k){
-          return [fechaIso(k.creada), k.motivo, k.nombreMist, k.rol, k.vlan,
+          return [fechaIso(k.creada), k.motivo, k.equipos, k.nombreMist, k.rol, k.vlan,
             k.activa ? 'Activa' : 'Revocada el ' + fechaIso(k.revocada) + (k.motivoRevocacion ? ': ' + k.motivoRevocacion : '')];
         })));
     } else c.appendChild(el('p', 'vacio', 'Todavía no ha generado claves.'));

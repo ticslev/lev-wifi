@@ -14,6 +14,7 @@ const ICONOS = {
   telefono: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
   laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
   tableta: '<rect x="5" y="2" width="14" height="20" rx="2"/><path d="M11 18h2"/>',
+  otro: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8"/><path d="M12 16v4"/>',
   guia: '<path d="M4 19V5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M8 7h6"/>',
   ayuda: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4"/><path d="M12 17h.01"/>',
   nueva: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
@@ -224,6 +225,21 @@ nav.inferior a{display:flex;flex-direction:column;align-items:center;justify-con
 nav.inferior a[aria-current=page]{color:var(--morado);font-weight:700}
 @media (min-width:600px) and (max-width:899px){.app{box-shadow:0 0 0 1px var(--borde)}}
 .nav-marca,nav.inferior a.nav-cuenta{display:none}
+.tipos-caja{display:flex;flex-direction:column;gap:8px}
+.tipos-caja>span{font-size:13px;font-weight:700;color:var(--osc)}
+.tipos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.tipo span{font-size:11px;letter-spacing:-.01em}
+.tipo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:76px;padding:8px 2px;min-width:0;border-radius:14px;border:1px solid #d9cff3;background:#fff;color:var(--osc);font:inherit;font-size:12px;font-weight:600;cursor:pointer;text-align:center}
+.tipo .ico{width:26px;height:26px;color:var(--morado)}
+.tipo[aria-pressed=true]{background:var(--osc);border-color:var(--osc);color:#fff}
+.tipo[aria-pressed=true] .ico{color:var(--dorado)}
+.disp-lista{display:flex;flex-direction:column;gap:8px}
+.disp{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--lavanda)}
+.disp .icono{flex:none;width:42px;height:42px;border-radius:12px;background:#fff;display:flex;align-items:center;justify-content:center;color:var(--morado)}
+.disp.pendiente .icono{color:#8a82a0;border:1px dashed #cfc3f0;background:transparent}
+.disp .datos{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.disp strong{font-size:14px;color:var(--osc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.disp .chip{flex:none}
 @media (min-width:900px){
 body{background:var(--lavanda)}
 .app{max-width:none;min-height:100vh}
@@ -304,6 +320,10 @@ const SCRIPT = `
   var ua = navigator.userAgent;
   var sistema = /iphone|ipad/i.test(ua) ? 'iphone' : /android/i.test(ua) ? 'android' : /windows/i.test(ua) ? 'windows' : /cros/i.test(ua) ? 'chromebook' : /mac/i.test(ua) ? 'mac' : 'android';
   var tema = 'conectar', pestanaAyuda = 'clave';
+  var TIPOS = [['celular', 'Celular'], ['tableta', 'Tablet'], ['computadora', 'Computadora'], ['otro', 'Otro']];
+  var NOMBRE_TIPO = { celular: 'celular', tableta: 'tablet', computadora: 'computadora', otro: 'equipo' };
+  var seleccion = [];
+  function icoDe(tipo){ return ICO[tipo] || ICO.celular; }
 
   function el(tag, clase, texto){
     var e = document.createElement(tag);
@@ -444,6 +464,7 @@ const SCRIPT = `
     barra('barraLibres', libres, datos.limite);
 
     $('botonAceptar').textContent = tiene ? 'Aceptar y continuar' : 'Aceptar y generar mi clave';
+    $('tiposBienvenida').parentNode.classList.toggle('oculto', tiene || !datos.permitido);
 
     var ol = $('historial'); ol.textContent = '';
     if (!datos.historial.length) ol.appendChild(el('li', 'suave', 'Todavía no has generado claves.'));
@@ -460,6 +481,8 @@ const SCRIPT = `
     $('politicaEstado').className = 'chip ' + (pol.aceptada ? 'ok' : 'pend');
     $('politicaFecha').textContent = pol.aceptada && pol.cuando ? 'La aceptaste el ' + fechaCorta(pol.cuando) + '.' : 'Todavía no la has aceptado.';
     pintarGuia();
+    pintarTipos();
+    pintarDispositivos();
     mostrar();
   }
 
@@ -469,16 +492,79 @@ const SCRIPT = `
   }
 
   // ---------- Acciones ----------
+  // ---------- Tipo de equipo ----------
+  function pintarTipos(){
+    var max = datos ? datos.maxDispositivos : 1;
+    if (seleccion.length > max) seleccion = seleccion.slice(0, max);
+    textoEn('t-pregunta-tipo', max === 1 ? '¿En qué equipo la vas a usar?' : '¿En qué equipos la vas a usar? Elige hasta ' + max);
+    ['tiposBienvenida', 'tiposSinClave', 'tiposNueva'].forEach(function(id){
+      var cont = $(id); cont.textContent = '';
+      TIPOS.forEach(function(t){
+        var b = el('button', 'tipo'); b.type = 'button';
+        b.setAttribute('aria-pressed', String(seleccion.indexOf(t[0]) >= 0));
+        b.innerHTML = icoDe(t[0]);
+        b.appendChild(el('span', null, t[1]));
+        b.addEventListener('click', function(){
+          var i = seleccion.indexOf(t[0]);
+          if (i >= 0) seleccion.splice(i, 1);
+          else if (max === 1) seleccion = [t[0]];
+          else if (seleccion.length < max) seleccion.push(t[0]);
+          else { avisar('Tu clave sirve para ' + max + ' equipos: quita uno para elegir otro.'); return; }
+          pintarTipos();
+        });
+        cont.appendChild(b);
+      });
+    });
+    actualizarBotones();
+  }
+  function actualizarBotones(){
+    var hay = seleccion.length > 0;
+    var tiene = datos && datos.clave;
+    $('botonAceptar').disabled = !$('acepto').checked || (!tiene && datos && datos.permitido && !hay);
+    $('generarPrimera').disabled = !hay;
+    if (datos) {
+      var libres = Math.max(0, datos.limite - datos.usadas);
+      $('generarNueva').disabled = !hay || libres === 0 || !datos.permitido;
+    }
+  }
+  function textoTipos(lista){
+    var n = lista.map(function(t){ return NOMBRE_TIPO[t] || 'equipo'; });
+    return n.length > 1 ? n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1] : (n[0] || 'equipo');
+  }
+
   function generar(boton, motivo){
+    if (!seleccion.length) { avisar('Elige en qué equipo vas a usar la clave.'); return Promise.resolve(); }
     boton.disabled = true;
-    return pedir('POST', '/api/mi-clave', { motivo: motivo }).then(function(){
-      visible = true;
+    var elegidos = seleccion.slice();
+    return pedir('POST', '/api/mi-clave', { motivo: motivo, equipos: elegidos }).then(function(){
+      visible = true; seleccion = [];
       return cargar().then(function(){
         location.hash = '#inicio';
-        avisar('¡Listo! Esta es tu clave. Escríbela en tus equipos o escanea el QR.', 'ok');
+        avisar('¡Listo! Conecta tu ' + textoTipos(elegidos) + ' con esta clave o escanea el QR.', 'ok');
       });
     }).catch(function(e){ avisar(e.message); })
-      .then(function(){ boton.disabled = false; pintarAyuda(); });
+      .then(function(){ pintarAyuda(); pintarTipos(); });
+  }
+
+  // ---------- Mis dispositivos (inicio) ----------
+  function pintarDispositivos(){
+    var lista = (datos && datos.clave && datos.dispositivos) || [];
+    ver('misDispositivos', !!(datos && datos.clave));
+    var cont = $('dispLista'); cont.textContent = '';
+    if (!lista.length) cont.appendChild(el('p', 'suave', 'Cuando te conectes, tu equipo aparecerá aquí.'));
+    lista.forEach(function(d){
+      var fila = el('div', 'disp' + (d.pendiente ? ' pendiente' : ''));
+      var ic = el('span', 'icono'); ic.innerHTML = icoDe(d.tipo);
+      var info = el('div', 'datos');
+      info.appendChild(el('strong', null, d.nombre));
+      info.appendChild(el('span', 'suave', d.pendiente ? 'Aún no se conecta con tu clave' : (d.detalle || (d.conectado ? 'Conectado' : 'Visto ' + haceCuanto(d.ultima)))));
+      fila.appendChild(ic); fila.appendChild(info);
+      if (d.pendiente) fila.appendChild(el('span', 'chip pend', 'Pendiente'));
+      else if (!d.declarado) fila.appendChild(el('span', 'chip mal', 'No lo elegiste'));
+      else if (d.conectado) fila.appendChild(el('span', 'chip ok', 'Conectado'));
+      else fila.appendChild(el('span', 'chip', 'Desconectado'));
+      cont.appendChild(fila);
+    });
   }
 
   $('generarPrimera').addEventListener('click', function(){ generar(this, 'primera'); });
@@ -491,7 +577,7 @@ const SCRIPT = `
     else { visible = true; pintarFrase(); }
   });
 
-  $('acepto').addEventListener('change', function(){ $('botonAceptar').disabled = !this.checked; });
+  $('acepto').addEventListener('change', actualizarBotones);
   $('botonAceptar').addEventListener('click', function(){
     var b = this; b.disabled = true;
     pedir('POST', '/api/aceptar').then(function(){
@@ -505,7 +591,7 @@ const SCRIPT = `
   function tarjetaEquipo(d){
     var art = el('article', 'equipo');
     var ic = el('span', 'icono');
-    ic.innerHTML = d.tipo === 'laptop' ? ICO_LAPTOP : (d.tipo === 'tableta' ? ICO_TABLETA : ICO_TELEFONO);
+    ic.innerHTML = icoDe(d.tipo);
     var datosEq = el('div', 'datos'), titulo = el('div', 'titulo');
     titulo.appendChild(el('strong', null, d.nombre || d.equipo));
     if (d.conectado) titulo.appendChild(el('span', 'chip ok', 'Conectado'));
@@ -582,7 +668,7 @@ const SCRIPT = `
       ? 'Te quedan ' + libres + ' de ' + datos.limite + ' este trimestre'
       : 'Ya usaste tus ' + datos.limite + ' claves nuevas de este trimestre';
     $('renuevaTexto').textContent = datos.renuevaEl && libres < datos.limite ? 'Se libera una el ' + fechaCorta(datos.renuevaEl) : '';
-    $('generarNueva').disabled = libres === 0 || !datos.permitido;
+    actualizarBotones();
     ver('pedirExtra', libres === 0);
   }
   var tabsAyuda = document.querySelectorAll('.pestanas button');
@@ -628,7 +714,7 @@ const SCRIPT = `
 
 export function paginaPortal(nonce) {
   const politicaHtml = POLITICA.map((s) => `<div class="politica-seccion"><h2>${esc(s.titulo)}</h2><p>${esc(s.texto)}</p></div>`).join('');
-  const icoScript = `var ICO_LAPTOP = ${JSON.stringify(icono('laptop'))}, ICO_TABLETA = ${JSON.stringify(icono('tableta'))}, ICO_TELEFONO = ${JSON.stringify(icono('telefono'))};`;
+  const icoScript = `var ICO = ${JSON.stringify({ celular: icono('telefono'), tableta: icono('tableta'), computadora: icono('laptop'), otro: icono('otro') })};`;
 
   return `<!doctype html>
 <html lang="es">
@@ -694,6 +780,7 @@ ${CELULAR_WIFI}
 <li>${icono('check')}<span>El colegio registra qué equipos usan tu clave y en qué zona se conectan.</span></li>
 </ul>
 <a href="#politica">Leer la política de uso completa</a>
+<div class="tipos-caja"><span class="t-pregunta-tipo">¿En qué equipo la vas a usar?</span><div id="tiposBienvenida" class="tipos" role="group" aria-label="Tipo de equipo"></div></div>
 <label class="acepto"><input id="acepto" type="checkbox"><span>Leí y acepto la política de uso de la red del Lev.</span></label>
 </div>
 <div class="empuja">
@@ -712,7 +799,8 @@ ${CELULAR_WIFI}
 <div id="sinClave" class="tarjeta oculto">
 <h2>Aún no tienes tu clave</h2>
 <p class="suave">Genérala aquí. Sirve para <span class="t-equipos">1 equipo</span> a la vez.</p>
-<button id="generarPrimera" class="boton" type="button">Generar mi clave</button>
+<div class="tipos-caja"><span class="t-pregunta-tipo">¿En qué equipo la vas a usar?</span><div id="tiposSinClave" class="tipos" role="group" aria-label="Tipo de equipo"></div></div>
+<button id="generarPrimera" class="boton" type="button" disabled>Generar mi clave</button>
 </div>
 <div id="conClave" class="tarjeta oculto">
 <div class="clave-fila">
@@ -724,6 +812,10 @@ ${CELULAR_WIFI}
 <button id="mostrar" class="boton claro" type="button">Mostrar</button>
 <button id="copiar" class="boton" type="button">Copiar clave</button>
 </div>
+</div>
+<div id="misDispositivos" class="tarjeta oculto">
+<div class="saludo"><h2>Mis dispositivos</h2><a href="#equipos">Ver todo</a></div>
+<div id="dispLista" class="disp-lista"></div>
 </div>
 <div id="estadisticas" class="dos oculto">
 <div class="stat"><span class="suave">Equipos conectados</span><strong><span id="statEquipos">0</span> <small>de <span class="t-max">2</span></small></strong><span class="barra"><i id="barraEquipos"></i></span></div>
@@ -777,6 +869,7 @@ ${encabezado('Ayuda')}
 <p id="nuevaSinClave" class="suave oculto">Todavía no tienes clave. Genérala en «Mi WiFi».</p>
 <div id="nuevaForm" class="tarjeta-interna">
 <p class="suave">Tu clave actual dejará de funcionar en <b>todos</b> tus equipos. Si solo la olvidaste, la ves en «Mi WiFi».</p>
+<div class="tipos-caja"><span class="t-pregunta-tipo">¿En qué equipo la vas a usar?</span><div id="tiposNueva" class="tipos" role="group" aria-label="Tipo de equipo"></div></div>
 <fieldset>
 <legend>¿Por qué la necesitas?</legend>
 <label class="opcion"><input type="radio" name="motivo" value="equipo" checked>Cambié de equipo y no puedo conectarlo</label>

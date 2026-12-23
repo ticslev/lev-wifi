@@ -14,7 +14,7 @@
 import { uno, todos, ejecutar, registrarEvento } from './db.js';
 import { limites, zonaDeAp } from './reglas.js';
 import { faltantes, obtenerClave } from './mist.js';
-import { situacion, crearClaveEstudiante, MOTIVOS } from './claves.js';
+import { situacion, crearClaveEstudiante, MOTIVOS, TIPOS_EQUIPO } from './claves.js';
 import { VERSION } from './politica.js';
 import { svgWifi } from './qr.js';
 import { json, error, CABECERAS_BASE } from './util.js';
@@ -74,6 +74,7 @@ export async function apiYo(env, sesion) {
     const k = await obtenerClave(env, s.activa.id);
     if (k && k.passphrase) {
       respuesta.clave = { frase: k.passphrase, creada: s.activa.creada };
+      respuesta.dispositivos = await dispositivosDeClave(env, s.activa);
       const c = await uno(
         env.DB,
         'SELECT COUNT(*) AS n FROM dispositivos WHERE clave_id = ? AND ultima >= ?',
@@ -110,12 +111,19 @@ export async function apiMiClave(request, env, sesion) {
   let cuerpo = {};
   try { cuerpo = await request.json(); } catch { /* sin cuerpo */ }
   const motivo = MOTIVOS_ESTUDIANTE.includes(cuerpo.motivo) ? cuerpo.motivo : 'primera';
+  const equipos = Array.isArray(cuerpo.equipos) ? [...new Set(cuerpo.equipos.map(String))] : [];
 
   const politica = await politicaDe(env, sesion.correo);
   if (!politica.aceptada) return error('Primero acepta la política de uso de la red.', 403);
 
   const s = await situacion(env, sesion.correo, sesion.nombre);
   if (!s.permitido) return error('Tu cuenta no puede generar una clave. Acércate al área de TI.', 403);
+  if (!equipos.length || equipos.some((t) => !Object.hasOwn(TIPOS_EQUIPO, t))) {
+    return error('Elige en qué equipo vas a usar la clave.');
+  }
+  if (equipos.length > s.maxDispositivos) {
+    return error(`Tu clave sirve para ${s.maxDispositivos} ${s.maxDispositivos === 1 ? 'equipo' : 'equipos'}: elige ${s.maxDispositivos === 1 ? 'solo uno' : 'hasta ' + s.maxDispositivos}.`);
+  }
   if (s.usadas >= s.limite) {
     return error(`Ya generaste ${s.limite} claves en los últimos ${limites(env).diasVentana} días. Escribe a TI desde «Ayuda».`, 429);
   }
@@ -124,7 +132,7 @@ export async function apiMiClave(request, env, sesion) {
   }
 
   try {
-    const r = await crearClaveEstudiante(env, s, motivo, s.correo);
+    const r = await crearClaveEstudiante(env, s, motivo, s.correo, equipos);
     return json({ frase: r.frase, red: s.red, maxDispositivos: s.maxDispositivos, creada: r.creada }, 201);
   } catch (e) {
     if (e.estado) return error(e.message.replace('La clave anterior', 'Tu clave anterior').replace('la clave.', 'tu clave.'), e.estado);
@@ -142,11 +150,43 @@ export async function apiQr(env, sesion) {
   });
 }
 
+// Lo que la persona dijo que usaría (equipos de la clave) junto con lo que
+// Mist ha visto conectado con esa clave. Se emparejan por tipo.
+async function dispositivosDeClave(env, activa) {
+  let declarados = [];
+  try { declarados = JSON.parse(activa.equipos || '[]'); } catch { declarados = []; }
+  const vistos = await todos(
+    env.DB,
+    'SELECT nombre, fabricante, modelo, familia, so, ultima FROM dispositivos WHERE clave_id = ? ORDER BY ultima DESC LIMIT 10',
+    activa.id
+  );
+  const pendientes = [...declarados];
+  const ahora = Date.now();
+  const lista = vistos.map((d) => {
+    const tipo = tipoDeEquipo(d);
+    const i = pendientes.indexOf(tipo);
+    if (i >= 0) pendientes.splice(i, 1);
+    return {
+      tipo,
+      nombre: d.nombre || [d.fabricante, d.modelo || d.familia].filter(Boolean).join(' ') || TIPOS_EQUIPO[tipo],
+      detalle: [d.nombre ? [d.fabricante, d.modelo || d.familia].filter(Boolean).join(' ') : null, d.so].filter(Boolean).join(' · '),
+      conectado: ahora - Date.parse(d.ultima) < VEINTE_MIN,
+      ultima: d.ultima,
+      declarado: i >= 0 || !declarados.length,
+    };
+  });
+  for (const tipo of pendientes) {
+    lista.push({ tipo, nombre: TIPOS_EQUIPO[tipo] || 'Equipo', detalle: null, conectado: false, ultima: null, declarado: true, pendiente: true });
+  }
+  return lista;
+}
+
 function tipoDeEquipo(d) {
   const t = `${d.familia || ''} ${d.so || ''} ${d.modelo || ''} ${d.fabricante || ''}`.toLowerCase();
   if (/ipad|tablet|tab\b|galaxy tab|lenovo tab/.test(t)) return 'tableta';
-  if (/windows|mac ?os|macbook|chrome|linux|laptop|notebook/.test(t)) return 'laptop';
-  return 'telefono';
+  if (/windows|mac ?os|macbook|chrome|linux|laptop|notebook/.test(t)) return 'computadora';
+  if (/android|ios|iphone|phone|mobile|galaxy|redmi|xiaomi|motorola|huawei|honor|oppo|vivo/.test(t)) return 'celular';
+  return d.familia || d.so || d.modelo ? 'otro' : 'celular';
 }
 
 export async function apiMisEquipos(env, sesion) {
