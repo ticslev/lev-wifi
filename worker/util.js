@@ -35,6 +35,7 @@ export function html(cuerpo, nonce, extraConnect = '') {
     `style-src 'nonce-${nonce}'`,
     `connect-src 'self'${extraConnect ? ' ' + extraConnect : ''}`,
     "img-src 'self' data:",
+    "font-src 'self'",
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",

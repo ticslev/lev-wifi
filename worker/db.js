@@ -65,6 +65,33 @@ const ESQUEMA = [
     PRIMARY KEY (mac, clave_id)
   )`,
   `CREATE INDEX IF NOT EXISTS dispositivos_correo ON dispositivos (correo, ultima)`,
+  // Aceptación de la política de uso (una fila por estudiante).
+  `CREATE TABLE IF NOT EXISTS aceptaciones (
+    correo TEXT PRIMARY KEY,
+    version TEXT NOT NULL,
+    cuando TEXT NOT NULL
+  )`,
+  // Mensajes de estudiantes al área de TI.
+  `CREATE TABLE IF NOT EXISTS solicitudes (
+    id INTEGER PRIMARY KEY,
+    correo TEXT NOT NULL,
+    tema TEXT NOT NULL,
+    mensaje TEXT,
+    cuando TEXT NOT NULL,
+    estado TEXT NOT NULL DEFAULT 'pendiente',
+    respuesta TEXT,
+    atendida TEXT,
+    atendida_por TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS solicitudes_estado ON solicitudes (estado, cuando)`,
+  `CREATE INDEX IF NOT EXISTS solicitudes_correo ON solicitudes (correo, cuando)`,
+  // Ajustes que TI cambia desde la consola (por ejemplo, el aviso del portal).
+  `CREATE TABLE IF NOT EXISTS ajustes (
+    clave TEXT PRIMARY KEY,
+    valor TEXT,
+    cuando TEXT,
+    actor TEXT
+  )`,
 ];
 
 let listo = null;

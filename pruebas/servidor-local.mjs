@@ -12,6 +12,7 @@
 
 import http from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
+import { readFile } from 'node:fs/promises';
 import worker from '../worker/index.js';
 
 // ---------- D1 imitado con SQLite ----------
@@ -118,6 +119,18 @@ const env = {
   MIST_API: 'https://api.mist.test', MIST_TOKEN: 'token-de-prueba',
   MIST_ORG_ID: 'org1', MIST_SITE_ID: 'site1', MIST_SSID: SSID,
   DB: new D1Local(process.env.SQLITE || ':memory:'),
+  // Workers Assets imitado: sirve la carpeta public/.
+  ASSETS: {
+    async fetch(pedido) {
+      const ruta = new URL(pedido.url).pathname;
+      if (ruta.includes('..')) return new Response('', { status: 404 });
+      const tipos = { woff2: 'font/woff2', png: 'image/png', svg: 'image/svg+xml' };
+      try {
+        const datos = await readFile(new URL('../public' + ruta, import.meta.url));
+        return new Response(datos, { headers: { 'Content-Type': tipos[ruta.split('.').pop()] || 'application/octet-stream' } });
+      } catch { return new Response('', { status: 404 }); }
+    },
+  },
   SESSION_SECRET: 'secreto-local-de-prueba-con-mas-de-32-caracteres',
   DEV_EMAIL: process.env.DEV_EMAIL || 'estudiante.prueba@lev.edu.ec',
   DEV_NOMBRE: process.env.DEV_NOMBRE || 'Estudiante Prueba',

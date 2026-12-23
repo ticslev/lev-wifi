@@ -6,6 +6,13 @@
   "compatibility_date": "2026-11-01",
   "observability": { "enabled": true },
 
+  // Instala la librería de códigos QR (qrcode-generator).
+  "build": { "command": "npm install --no-audit --no-fund" },
+
+  // Fuente y logo en public/. El Worker atiende todo primero y sirve estos
+  // archivos con env.ASSETS.
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
+
   // Base de datos: listado de estudiantes, claves generadas y registro de eventos.
   // Las tablas se crean solas.
   "d1_databases": [

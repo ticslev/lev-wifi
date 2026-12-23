@@ -24,6 +24,27 @@ propio.
 
 ---
 
+## Fase 4: portal nuevo del estudiante (según el mockup)
+
+Lo que ve el estudiante en `wifi.lev.edu.ec`:
+
+- **Entrada** con Google, los 3 pasos y el aviso de que la clave es personal.
+- **Primera vez**: resumen de la política de uso. Debe aceptarla antes de recibir su clave (se guarda en `aceptaciones` con la versión de `worker/politica.js`). Si la política cambia de versión, se le vuelve a pedir.
+- **Mi WiFi**: código QR (se escanea con la cámara y conecta solo), clave con *Mostrar/Copiar*, equipos conectados de 2 y claves nuevas libres.
+- **Equipos**: sus dispositivos (tipo, marca, modelo, sistema y zona del AP) y los de su clave anterior.
+- **Guías** por sistema: Android, iPhone, Windows, Mac y Chromebook.
+- **Ayuda**: generar clave nueva (con motivo) y *Escribir a TI* (no me conecto, necesito otra clave, perdí mi equipo, otro). Máximo 3 mensajes pendientes.
+- **Mi cuenta**: historial de claves y estado de la política.
+
+En la consola (`/admin/`, pestaña Estudiantes):
+
+- **Mensajes de estudiantes**: los pendientes con respuesta. *Aprobar y dar 1 clave extra* (si pidió otra clave) suma un extra al estudiante; *Marcar como resuelta* o *No aprobar* para lo demás. El estudiante ve la respuesta en su portal.
+- **Aviso para estudiantes**: un texto corto que aparece arriba en *Mi WiFi* (mantenimientos, cortes). Vacío = sin aviso.
+
+La política de uso de `worker/politica.js` es un **borrador**: revísenla con rectoría antes de abrir el portal. Si cambian el texto de fondo, suban `VERSION` para que todos la acepten de nuevo.
+
+El build de Cloudflare ahora corre `npm install` (usa `qrcode-generator`) y sirve `public/` (fuente Sora y logo).
+
 ## Fase 3: consola de TI (`/admin/`)
 
 La consola tiene tres pestañas:

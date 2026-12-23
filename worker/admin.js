@@ -277,6 +277,71 @@ async function accionFicha(env, cuerpo, actor) {
   return error('Acción desconocida');
 }
 
+// ---------- Mensajes de estudiantes y aviso del portal ----------
+
+const TEMAS_TEXTO = { conectar: 'No me puedo conectar', extra: 'Necesito otra clave', perdi: 'Perdí mi equipo', otro: 'Otro' };
+
+async function listarSolicitudes(env, estado) {
+  await asegurarEsquema(env.DB);
+  const filas = await todos(
+    env.DB,
+    `SELECT s.id, s.correo, s.tema, s.mensaje, s.cuando, s.estado, s.respuesta, s.atendida, s.atendida_por,
+            e.nombre, e.nivel, e.paralelo
+       FROM solicitudes s LEFT JOIN estudiantes e ON e.correo = s.correo
+      WHERE (?1 = 'todas' OR s.estado = ?1)
+      ORDER BY s.cuando ${estado === 'pendiente' ? 'ASC' : 'DESC'} LIMIT 100`,
+    estado
+  );
+  return json(filas.map((f) => ({
+    id: f.id, correo: f.correo, tema: f.tema, temaTexto: TEMAS_TEXTO[f.tema] || f.tema, mensaje: f.mensaje,
+    cuando: f.cuando, estado: f.estado, respuesta: f.respuesta, atendida: f.atendida, atendidaPor: f.atendida_por,
+    nombre: f.nombre ? nombreBonito(f.nombre) : f.correo, curso: f.nivel ? etiquetaCurso(f.nivel, f.paralelo) : null,
+  })));
+}
+
+async function atenderSolicitud(env, cuerpo, actor) {
+  await asegurarEsquema(env.DB);
+  const id = Number(cuerpo && cuerpo.id);
+  const estado = String((cuerpo && cuerpo.estado) || '');
+  const respuesta = String((cuerpo && cuerpo.respuesta) || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+  if (!Number.isInteger(id)) return error('Falta la solicitud');
+  if (!['aprobada', 'resuelta', 'rechazada'].includes(estado)) return error('Estado no válido');
+  const sol = await uno(env.DB, 'SELECT id, correo, tema, estado FROM solicitudes WHERE id = ?', id);
+  if (!sol) return error('No existe esa solicitud', 404);
+  const ahora = new Date().toISOString();
+  await ejecutar(
+    env.DB,
+    'UPDATE solicitudes SET estado = ?, respuesta = ?, atendida = ?, atendida_por = ? WHERE id = ?',
+    estado, respuesta || null, ahora, actor, id
+  );
+  let extra = false;
+  if (estado === 'aprobada' && sol.tema === 'extra' && sol.estado !== 'aprobada') {
+    await ejecutar(env.DB, 'INSERT INTO extras (correo, cuando, actor, motivo) VALUES (?, ?, ?, ?)', sol.correo, ahora, actor, 'Solicitud aprobada');
+    extra = true;
+  }
+  await registrarEvento(env.DB, {
+    correo: sol.correo, actor, accion: 'solicitud-' + estado, detalle: { motivo: respuesta || TEMAS_TEXTO[sol.tema], extra },
+  });
+  return json({ ok: true, extra });
+}
+
+async function aviso(env, request, actor) {
+  await asegurarEsquema(env.DB);
+  if (request.method === 'GET') {
+    const fila = await uno(env.DB, "SELECT valor, cuando, actor FROM ajustes WHERE clave = 'aviso'");
+    return json(fila || { valor: null });
+  }
+  let cuerpo;
+  try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
+  const texto = String((cuerpo && cuerpo.texto) || '').replace(/\s+/g, ' ').trim().slice(0, 280);
+  await ejecutar(
+    env.DB,
+    "INSERT INTO ajustes (clave, valor, cuando, actor) VALUES ('aviso', ?, ?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor, cuando = excluded.cuando, actor = excluded.actor",
+    texto || null, new Date().toISOString(), actor
+  );
+  return json({ ok: true, valor: texto || null });
+}
+
 // ---------- Rutas ----------
 
 export async function apiAdmin(request, env, url, correo) {
@@ -323,6 +388,18 @@ export async function apiAdmin(request, env, url, correo) {
     let cuerpo;
     try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
     return accionFicha(env, cuerpo, correo);
+  }
+  if (ruta === '/api/solicitudes' && request.method === 'GET') {
+    const estado = ['pendiente', 'todas'].includes(url.searchParams.get('estado')) ? url.searchParams.get('estado') : 'pendiente';
+    return listarSolicitudes(env, estado);
+  }
+  if (ruta === '/api/solicitudes' && request.method === 'POST') {
+    let cuerpo;
+    try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
+    return atenderSolicitud(env, cuerpo, correo);
+  }
+  if (ruta === '/api/aviso' && (request.method === 'GET' || request.method === 'POST')) {
+    return aviso(env, request, correo);
   }
   if (ruta === '/api/retiros' && request.method === 'POST') {
     await asegurarEsquema(env.DB);

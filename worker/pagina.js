@@ -84,6 +84,13 @@ h3{margin:0;font-size:20px}
 h4{margin:18px 0 8px;font-size:15px}
 ul.eventos{list-style:none;margin:0;padding:0;font-size:14px;display:flex;flex-direction:column;gap:6px}
 ul.eventos li span{color:var(--suave);margin-right:8px}
+.lista-mensajes{display:flex;flex-direction:column;gap:10px}
+.mensaje{border:1px solid #e3d9fb;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.mensaje .cab{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px 12px}
+.mensaje p{margin:0;font-size:14px}
+.mensaje textarea,.campo-aviso textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #c8bde6;border-radius:8px;font:inherit;font-size:14px;resize:vertical}
+.campo-aviso{display:block;margin:8px 0 12px}
+.mensaje .acciones-ficha{margin:0}
 </style>
 </head>
 <body>
@@ -98,6 +105,16 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
 </nav>
 
 <div id="grupoFicha" class="grupo">
+<section>
+<div class="fila"><h2>Mensajes de estudiantes <span id="numPendientes" class="chip">0</span></h2><button id="verMensajes" type="button" class="enlace">Ver también los atendidos</button></div>
+<div id="mensajes" class="lista-mensajes"></div>
+</section>
+<section>
+<h2>Aviso para estudiantes</h2>
+<p class="vacio">Se muestra arriba en «Mi WiFi» a todos los estudiantes. Déjalo vacío para quitarlo. Máximo 280 caracteres.</p>
+<label class="campo-aviso"><span class="sr">Texto del aviso</span><textarea id="avisoTexto" maxlength="280" rows="2" placeholder="Ej.: El viernes de 13:00 a 14:00 habrá mantenimiento en el bloque de Bachillerato."></textarea></label>
+<div class="acciones-ficha"><button id="guardarAviso" type="button" class="primario">Guardar aviso</button><button id="quitarAviso" type="button">Quitar aviso</button><span id="avisoEstado" class="vacio"></span></div>
+</section>
 <section>
 <div class="fila"><h2>Buscar estudiante</h2><button id="sincronizar" type="button">Actualizar equipos desde Mist</button></div>
 <label class="buscar"><span class="sr">Buscar estudiante</span><input id="buscarEst" type="search" placeholder="Nombre, correo o curso (p. ej. «andrade» o «2do bgu honestos»)" autocomplete="off"></label>
@@ -539,7 +556,9 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
   var ACCIONES_EVENTO = {
     'clave-primera': 'Generó su primera clave', 'clave-nueva': 'Generó una clave nueva', 'clave-revocada': 'Clave revocada',
     'clave-extra': 'TI le dio una clave extra', 'bloqueo': 'TI bloqueó su acceso', 'desbloqueo': 'TI desbloqueó su acceso',
-    'error-crear': 'Error al crear la clave', 'error-revocar': 'Error al revocar la clave'
+    'error-crear': 'Error al crear la clave', 'error-revocar': 'Error al revocar la clave',
+    'acepta-politica': 'Aceptó la política de uso', 'solicitud': 'Escribió a TI', 'solicitud-aprobada': 'TI aprobó su mensaje',
+    'solicitud-resuelta': 'TI resolvió su mensaje', 'solicitud-rechazada': 'TI no aprobó su mensaje'
   };
 
   var temporizador = null, fichaActual = null;
@@ -689,6 +708,74 @@ ul.eventos li span{color:var(--suave);margin-right:8px}
       if (!r.pendientes) b.classList.add('oculto');
     }).catch(function(e){ mostrarError(e.message); }).then(function(){ b.disabled = false; });
   });
+
+  // ---------- Mensajes y aviso ----------
+  var verAtendidos = false;
+  var ESTADO_MSG = { pendiente: ['Pendiente', ''], aprobada: ['Aprobada', 'ok'], resuelta: ['Resuelta', 'ok'], rechazada: ['No aprobada', 'mal'] };
+  function cargarMensajes(){
+    return pedir('GET', '/admin/api/solicitudes?estado=' + (verAtendidos ? 'todas' : 'pendiente')).then(function(lista){
+      var pend = lista.filter(function(m){ return m.estado === 'pendiente'; }).length;
+      $('numPendientes').textContent = String(pend);
+      $('numPendientes').className = 'chip' + (pend ? ' mal' : ' ok');
+      var cont = $('mensajes'); cont.textContent = '';
+      if (!lista.length) { cont.appendChild(el('p', 'vacio', verAtendidos ? 'No hay mensajes.' : 'No hay mensajes pendientes.')); return; }
+      lista.forEach(function(m){
+        var caja = el('div', 'mensaje'), cab = el('div', 'cab'), izq = el('span');
+        izq.appendChild(el('b', null, m.nombre));
+        izq.appendChild(document.createTextNode(' · ' + (m.curso || m.correo)));
+        var est = ESTADO_MSG[m.estado] || [m.estado, ''];
+        var der = el('span', 'vacio', m.temaTexto + ' · ' + fechaIso(m.cuando) + ' ');
+        der.appendChild(el('span', 'chip ' + est[1], est[0]));
+        cab.appendChild(izq); cab.appendChild(der); caja.appendChild(cab);
+        caja.appendChild(el('p', null, m.mensaje || ''));
+        if (m.estado !== 'pendiente') {
+          if (m.respuesta) caja.appendChild(el('p', 'vacio', 'Respuesta: ' + m.respuesta));
+          caja.appendChild(el('p', 'vacio', 'Atendida por ' + (m.atendidaPor || 'TI') + ' el ' + fechaIso(m.atendida)));
+        } else {
+          var ta = el('textarea'); ta.rows = 2; ta.maxLength = 500; ta.placeholder = 'Respuesta para el estudiante (la verá en el portal)';
+          ta.setAttribute('aria-label', 'Respuesta para ' + m.nombre);
+          caja.appendChild(ta);
+          var acc = el('div', 'acciones-ficha');
+          var atender = function(estado){
+            return function(){
+              var b = this; b.disabled = true;
+              pedir('POST', '/admin/api/solicitudes', { id: m.id, estado: estado, respuesta: ta.value }).then(function(r){
+                limpiarError(); cargarMensajes();
+                if (fichaActual === m.correo) abrirFicha(m.correo);
+              }).catch(function(e){ b.disabled = false; mostrarError(e.message); });
+            };
+          };
+          var b1 = el('button', 'primario', m.tema === 'extra' ? 'Aprobar y dar 1 clave extra' : 'Marcar como resuelta');
+          b1.type = 'button'; b1.addEventListener('click', atender(m.tema === 'extra' ? 'aprobada' : 'resuelta'));
+          var b2 = el('button', 'peligro', 'No aprobar'); b2.type = 'button'; b2.addEventListener('click', atender('rechazada'));
+          var b3 = el('button', null, 'Ver ficha'); b3.type = 'button';
+          b3.addEventListener('click', function(){ abrirFicha(m.correo); });
+          acc.appendChild(b1); if (m.tema === 'extra') acc.appendChild(b2); acc.appendChild(b3);
+          caja.appendChild(acc);
+        }
+        cont.appendChild(caja);
+      });
+    });
+  }
+  $('verMensajes').addEventListener('click', function(){
+    verAtendidos = !verAtendidos;
+    this.textContent = verAtendidos ? 'Ver solo los pendientes' : 'Ver también los atendidos';
+    cargarMensajes().catch(function(e){ mostrarError(e.message); });
+  });
+  function guardarAviso(texto){
+    pedir('POST', '/admin/api/aviso', { texto: texto }).then(function(r){
+      limpiarError();
+      $('avisoTexto').value = r.valor || '';
+      $('avisoEstado').textContent = r.valor ? 'Aviso publicado en el portal.' : 'Sin aviso.';
+    }).catch(function(e){ mostrarError(e.message); });
+  }
+  $('guardarAviso').addEventListener('click', function(){ guardarAviso($('avisoTexto').value); });
+  $('quitarAviso').addEventListener('click', function(){ guardarAviso(''); });
+  pedir('GET', '/admin/api/aviso').then(function(r){
+    $('avisoTexto').value = r.valor || '';
+    $('avisoEstado').textContent = r.valor ? 'Publicado el ' + fechaIso(r.cuando) + (r.actor ? ' por ' + r.actor : '') : 'Sin aviso.';
+  }).catch(function(){});
+  cargarMensajes().catch(function(e){ mostrarError(e.message); });
 
   cargarEstudiantes().catch(function(e){ mostrarError(e.message); });
 

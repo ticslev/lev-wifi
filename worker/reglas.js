@@ -66,3 +66,25 @@ export function etiquetaCurso(nivel, paralelo) {
 export function reglaDe(nivel) {
   return NIVELES[normalizarNivel(nivel)] || null;
 }
+
+// Nombre amable de la zona a partir del nombre del AP en Mist:
+// "AP_BACHI_P2_02" → "Bachillerato, planta 2"; si no se reconoce, el nombre tal cual.
+const ZONAS = [
+  ['VICE_RECT', 'Vicerrectorado'], ['VICE-RECT', 'Vicerrectorado'], ['BACHI', 'Bachillerato'], ['BASI', 'Básica'],
+  ['BAS', 'Básica'], ['AUDI', 'Auditorio'], ['RECT', 'Rectorado'], ['PRESC', 'Preescolar'], ['SECRE', 'Secretaría'],
+  ['INSPEC', 'Inspección'], ['GARITA', 'Garita'], ['PROVILEV', 'Provilev'], ['COMEDOR', 'Comedor'], ['COMED', 'Comedor'],
+  ['CAS', 'Casa Lev'], ['BAR', 'Bar'], ['GALP', 'Galpón'], ['SAL', 'Sala de profesores'], ['EXT', 'Exteriores'], ['LAB', 'Laboratorio'],
+];
+
+export function zonaDeAp(nombre) {
+  const t = String(nombre || '').toUpperCase();
+  if (!t) return '';
+  let zona = '';
+  for (const [codigo, texto] of ZONAS) {
+    if (t.includes('_' + codigo) || t.startsWith(codigo)) { zona = texto; break; }
+  }
+  const m = t.match(/[_-](PB|P\d)(?:[_-]|$)/);
+  const planta = m ? (m[1] === 'PB' ? 'planta baja' : `planta ${m[1].slice(1)}`) : '';
+  if (!zona) return nombre;
+  return planta ? `${zona}, ${planta}` : zona;
+}

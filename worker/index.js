@@ -12,7 +12,7 @@ import { ErrorMist } from './mist.js';
 import { paginaAdmin } from './pagina.js';
 import { paginaPortal } from './portal.js';
 import { apiAdmin } from './admin.js';
-import { apiYo, apiMiClave } from './estudiante.js';
+import { apiYo, apiMiClave, apiAceptar, apiQr, apiMisEquipos, apiSolicitudes } from './estudiante.js';
 import { iniciar, volverDeGoogle, salir, sesionActual } from './auth.js';
 import { asegurarEsquema } from './db.js';
 import { tareaProgramada } from './sincronizar.js';
@@ -73,11 +73,14 @@ async function portal(request, env, url) {
       }
       if (!env.DB) return error('El portal aún no está configurado. Avisa al área de TI.', 503);
       await asegurarEsquema(env.DB);
+      // Las operaciones que cambian algo exigen una cabecera propia (CSRF).
+      if (request.method !== 'GET' && request.headers.get('X-Lev-Wifi') !== '1') return error('Pedido no permitido', 403);
       if (ruta === '/api/yo' && request.method === 'GET') return await apiYo(env, sesion);
-      if (ruta === '/api/mi-clave' && request.method === 'POST') {
-        if (request.headers.get('X-Lev-Wifi') !== '1') return error('Pedido no permitido', 403);
-        return await apiMiClave(request, env, sesion);
-      }
+      if (ruta === '/api/aceptar' && request.method === 'POST') return await apiAceptar(env, sesion);
+      if (ruta === '/api/mi-clave' && request.method === 'POST') return await apiMiClave(request, env, sesion);
+      if (ruta === '/api/mi-qr.svg' && request.method === 'GET') return await apiQr(env, sesion);
+      if (ruta === '/api/mis-equipos' && request.method === 'GET') return await apiMisEquipos(env, sesion);
+      if (ruta === '/api/solicitudes' && (request.method === 'GET' || request.method === 'POST')) return await apiSolicitudes(request, env, sesion);
       return error('No encontrado', 404);
     } catch (e) {
       return manejarError(e);
@@ -85,6 +88,17 @@ async function portal(request, env, url) {
   }
 
   if (ruta === '/robots.txt') return textoPlano('User-agent: *\nDisallow: /\n', 200);
+
+  // Fuente y logo (carpeta public/, servida por Workers Assets).
+  if ((ruta.startsWith('/fuentes/') || ruta.startsWith('/img/')) && env.ASSETS && request.method === 'GET') {
+    const r = await env.ASSETS.fetch(request);
+    if (r.ok) {
+      const cabeceras = new Headers(r.headers);
+      cabeceras.set('Cache-Control', 'public, max-age=604800');
+      cabeceras.set('X-Content-Type-Options', 'nosniff');
+      return new Response(r.body, { status: r.status, headers: cabeceras });
+    }
+  }
   return textoPlano('No encontrado', 404);
 }
 

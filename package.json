@@ -5,5 +5,8 @@
   "description": "Portal de registro WiFi de la Unidad Educativa Lev Vygotsky (Cloudflare Worker + Juniper Mist)",
   "scripts": {
     "local": "node pruebas/servidor-local.mjs"
+  },
+  "dependencies": {
+    "qrcode-generator": "^1.4.4"
   }
 }
