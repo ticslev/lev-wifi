@@ -14,6 +14,7 @@ import { leerPerfiles, guardarPerfil, perfilPorUnidad, perfilListo, datosPersona
 import { googleConfigurado, unidadesGoogle } from './google.js';
 import { listarInvitados, atenderInvitado } from './invitados.js';
 import { actualizarClave } from './mist.js';
+import { apiAsignaciones, listarPersonas, listarPedidos, atenderPedido } from './asignaciones.js';
 import { estadisticasGenerales, estadisticasGrupo, estadisticasEquipos } from './estadisticas.js';
 import { dominio } from './auth.js';
 import { json, error } from './util.js';
@@ -201,7 +202,7 @@ async function buscarEstudiantes(env, q) {
 async function ficha(env, correo, conFrase) {
   await asegurarEsquema(env.DB);
   let s = await situacion(env, correo);
-  if (!s.nombreListado && !s.activa && !s.unidad && !s.estadoGoogle) {
+  if (!s.origen && !s.nombreListado && !s.activa && !s.unidad && !s.estadoGoogle) {
     const alguna = await uno(env.DB, 'SELECT 1 AS si FROM claves WHERE correo = ? LIMIT 1', correo);
     if (!alguna && correo.endsWith('@' + dominio(env)) && googleConfigurado(env)) {
       await datosPersonal(env, correo, { forzar: true });
@@ -227,6 +228,10 @@ async function ficha(env, correo, conFrase) {
     nombreListado: s.nombreListado ? nombreBonito(s.nombreListado) : null,
     curso: s.etiqueta || null,
     perfil: s.perfil,
+    origen: s.origen,
+    nivel: s.nivel || null,
+    paralelo: s.paralelo || null,
+    asignacion: s.asignacion,
     esEstudiante: !!s.nombreListado,
     unidad: s.unidad,
     estadoGoogle: s.estadoGoogle,
@@ -512,6 +517,14 @@ export async function apiAdmin(request, env, url, correo) {
   }
   if (ruta === '/api/aviso' && (request.method === 'GET' || request.method === 'POST')) {
     return aviso(env, request, correo);
+  }
+  if (ruta === '/api/personas' && request.method === 'GET') return listarPersonas(env);
+  if (ruta === '/api/asignaciones') return apiAsignaciones(request, env, url, correo);
+  if (ruta === '/api/pedidos-acceso' && request.method === 'GET') return listarPedidos(env, url.searchParams.get('estado') === 'todos' ? 'todos' : 'pendiente');
+  if (ruta === '/api/pedidos-acceso' && request.method === 'POST') {
+    let cuerpo;
+    try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
+    return atenderPedido(env, cuerpo, correo);
   }
   if (ruta === '/api/estadisticas' && request.method === 'GET') return estadisticasGenerales(env, url);
   if (ruta === '/api/estadisticas/grupo' && request.method === 'GET') return estadisticasGrupo(env, url);

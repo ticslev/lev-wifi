@@ -16,7 +16,7 @@ import { paginaInvitado } from './pagina-invitado.js';
 import { paginaAdmin } from './pagina.js';
 import { paginaPortal } from './portal.js';
 import { apiAdmin } from './admin.js';
-import { apiYo, apiMiClave, apiAceptar, apiQr, apiMisEquipos, apiSolicitudes } from './estudiante.js';
+import { apiYo, apiMiClave, apiAceptar, apiQr, apiMisEquipos, apiSolicitudes, apiPedirAccesoPortal } from './estudiante.js';
 import { iniciar, volverDeGoogle, salir, sesionActual } from './auth.js';
 import { asegurarEsquema } from './db.js';
 import { tareaProgramada } from './sincronizar.js';
@@ -108,6 +108,7 @@ async function portal(request, env, url) {
       if (ruta === '/api/mi-qr.svg' && request.method === 'GET') return await apiQr(env, sesion);
       if (ruta === '/api/mis-equipos' && request.method === 'GET') return await apiMisEquipos(env, sesion);
       if (ruta === '/api/solicitudes' && (request.method === 'GET' || request.method === 'POST')) return await apiSolicitudes(request, env, sesion);
+      if (ruta === '/api/pedir-acceso' && request.method === 'POST') return await apiPedirAccesoPortal(request, env, sesion);
       return error('No encontrado', 404);
     } catch (e) {
       return manejarError(e);

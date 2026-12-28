@@ -449,8 +449,10 @@ const SCRIPT = `
         nivel: 'Tu curso todavía no puede registrar dispositivos en la red. Si crees que es un error, escríbenos desde «Ayuda».',
         bloqueado: 'Tu acceso a la red está suspendido. Acércate al área de TI.',
         'perfil-inactivo': 'El acceso a la red para tu perfil (' + (datos.curso || '') + ') todavía no está habilitado. Acércate al área de TI.'
-      }[datos.motivo] || 'Tu cuenta no tiene un perfil de red asignado. Acércate al área de TI para que lo revisen.';
+      }[datos.motivo] || 'Tu cuenta todavía no tiene un rol en la red. Pídelo aquí abajo y el área de TI lo revisará.';
     }
+    ver('pedirAcceso', datos.motivo === 'sin-perfil');
+    if (datos.motivo === 'sin-perfil') pintarPedidoAcceso();
     ver('sinClave', datos.permitido && !tiene);
     ver('conClave', datos.permitido && tiene);
     ver('estadisticas', datos.permitido);
@@ -492,6 +494,44 @@ const SCRIPT = `
   }
 
   // ---------- Acciones ----------
+  // ---------- Pedir acceso (cuenta sin rol) ----------
+  var ESTADO_PA = { pendiente: 'en revisión', aprobado: 'aprobado', rechazado: 'no aprobado' };
+  function pintarPedidoAcceso(){
+    var pa = datos.pedidoAcceso;
+    var sel = $('paNivel');
+    if (!sel.options.length) {
+      (datos.cursos || []).forEach(function(c){ var op = el('option', null, c.etiqueta); op.value = c.nivel; sel.appendChild(op); });
+      pintarParalelosPa();
+    }
+    var pendiente = pa && pa.estado === 'pendiente';
+    ver('paForm', !pendiente);
+    var t = '';
+    if (pa) {
+      t = 'Tu pedido como ' + pa.rol + (pa.curso ? ' (' + pa.curso + ')' : '') + ' está ' + (ESTADO_PA[pa.estado] || pa.estado) + '.';
+      if (pa.estado === 'pendiente') t += ' Lo enviaste el ' + fechaCorta(pa.cuando) + '. Vuelve a entrar más tarde.';
+      if (pa.respuesta) t += ' TI: ' + pa.respuesta;
+      if (pa.estado === 'rechazado') t += ' Puedes enviar otro pedido.';
+    } else t = 'Dinos quién eres. El área de TI revisa tu pedido y, cuando lo apruebe, podrás generar tu clave aquí.';
+    $('paEstado').textContent = t;
+    ver('paCurso', $('paRol').value === 'estudiante');
+  }
+  function pintarParalelosPa(){
+    var c = (datos.cursos || []).filter(function(x){ return x.nivel === $('paNivel').value; })[0];
+    var dl = $('paParalelos'); dl.textContent = '';
+    (c ? c.paralelos : []).forEach(function(p){ var op = el('option'); op.value = p; dl.appendChild(op); });
+  }
+  $('paRol').addEventListener('change', function(){ ver('paCurso', this.value === 'estudiante'); });
+  $('paNivel').addEventListener('change', pintarParalelosPa);
+  $('paForm').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var b = $('paEnviar'); b.disabled = true;
+    var est = $('paRol').value === 'estudiante';
+    pedir('POST', '/api/pedir-acceso', { perfil: $('paRol').value, nivel: est ? $('paNivel').value : null, paralelo: est ? $('paParalelo').value : null, mensaje: $('paMensaje').value })
+      .then(function(){ avisar('Pedido enviado. El área de TI lo revisará.', 'ok'); return cargar(); })
+      .catch(function(e){ avisar(e.message); })
+      .then(function(){ b.disabled = false; });
+  });
+
   // ---------- Tipo de equipo ----------
   function pintarTipos(){
     var max = datos ? datos.maxDispositivos : 1;
@@ -796,6 +836,19 @@ ${CELULAR_WIFI}
 </div>
 <div id="avisoTi" class="aviso-ti oculto" role="status">${icono('aviso')}<span><b>Aviso de TI:</b> <span id="avisoTexto"></span></span></div>
 <p id="sinPermiso" class="nota oculto"></p>
+<div id="pedirAcceso" class="tarjeta oculto">
+<h2>Pide tu acceso a la red</h2>
+<p id="paEstado" class="suave"></p>
+<form id="paForm" class="pila" novalidate>
+<label class="campo">Soy<select id="paRol"><option value="estudiante">Estudiante</option><option value="profesor">Profesor</option><option value="directivo">Directivo</option><option value="administrativo">Administrativo</option></select></label>
+<div id="paCurso" class="dos-campos">
+<label class="campo">Nivel<select id="paNivel"></select></label>
+<label class="campo">Paralelo<input id="paParalelo" list="paParalelos" maxlength="40" placeholder="p. ej. Honestos"><datalist id="paParalelos"></datalist></label>
+</div>
+<label class="campo">Mensaje para TI <small>(opcional)</small><textarea id="paMensaje" maxlength="300" placeholder="Ej.: soy nuevo en el colegio"></textarea></label>
+<button id="paEnviar" class="boton" type="submit">Enviar pedido</button>
+</form>
+</div>
 <div id="sinClave" class="tarjeta oculto">
 <h2>Aún no tienes tu clave</h2>
 <p class="suave">Genérala aquí. Sirve para <span class="t-equipos">1 equipo</span> a la vez.</p>

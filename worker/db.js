@@ -155,6 +155,34 @@ const ESQUEMA = [
     PRIMARY KEY (cuando, perfil, grupo)
   )`,
   `CREATE INDEX IF NOT EXISTS muestras_grupo ON muestras (grupo, cuando)`,
+  // Rol (y curso) asignado a mano por TI. Manda sobre el listado y sobre Google.
+  `CREATE TABLE IF NOT EXISTS asignaciones (
+    correo TEXT PRIMARY KEY,
+    nombre TEXT,
+    perfil TEXT NOT NULL,
+    nivel TEXT,
+    paralelo TEXT,
+    origen TEXT NOT NULL DEFAULT 'manual',
+    cuando TEXT NOT NULL,
+    actor TEXT
+  )`,
+  // Pedidos de acceso: una cuenta del colegio sin rol pide el suyo desde el portal.
+  `CREATE TABLE IF NOT EXISTS pedidos_acceso (
+    id INTEGER PRIMARY KEY,
+    correo TEXT NOT NULL,
+    nombre TEXT,
+    perfil TEXT NOT NULL,
+    nivel TEXT,
+    paralelo TEXT,
+    mensaje TEXT,
+    cuando TEXT NOT NULL,
+    estado TEXT NOT NULL DEFAULT 'pendiente',
+    respuesta TEXT,
+    atendido TEXT,
+    atendido_por TEXT
+  )`,
+  `CREATE INDEX IF NOT EXISTS pedidos_acceso_estado ON pedidos_acceso (estado, cuando)`,
+  `CREATE INDEX IF NOT EXISTS pedidos_acceso_correo ON pedidos_acceso (correo, cuando)`,
   `CREATE INDEX IF NOT EXISTS dispositivos_ultima ON dispositivos (ultima)`,
 ];
 

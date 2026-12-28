@@ -1,4 +1,5 @@
 import { CSS_ESTADISTICAS, HTML_ESTADISTICAS, JS_ESTADISTICAS } from './pagina-estadisticas.js';
+import { CSS_PERSONAS, HTML_PEDIDOS, HTML_PERSONAS, JS_PERSONAS } from './pagina-personas.js';
 
 // Consola de TI. Todo lo que viene de Mist
 // (nombres de equipos, etc.) se muestra con textContent, nunca como HTML.
@@ -130,6 +131,7 @@ nav.lateral .quien-lat{margin-top:auto;padding:16px 8px 0;font-size:12px;color:#
 section{border-radius:18px;border-color:#e3d9fb}
 @media (max-width:820px){nav.lateral{max-width:none;flex-direction:row;flex-wrap:wrap;align-self:auto}nav.lateral button{width:auto}nav.lateral hr,nav.lateral .quien-lat{display:none}.marco>main{padding:20px 14px 40px}}
 ${CSS_ESTADISTICAS}
+${CSS_PERSONAS}
 .oculto{display:none !important}
 </style>
 </head>
@@ -142,7 +144,7 @@ ${CSS_ESTADISTICAS}
 <button type="button" data-grupo="grupoEspecificas" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Específicas</button>
 <button type="button" data-grupo="grupoEquipos" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>Equipos</button>
 <hr>
-<button type="button" data-grupo="grupoFicha" aria-pressed="false">Personas</button>
+<button type="button" id="navPersonas" data-grupo="grupoFicha" aria-pressed="false">Personas <span id="navPedidos" class="insignia oculto">0</span></button>
 <button type="button" data-grupo="grupoMensajes" aria-pressed="false">Mensajes <span id="navMensajes" class="insignia oculto">0</span></button>
 <button type="button" data-grupo="grupoInvitados" aria-pressed="false">Invitados <span id="numInvitados" class="chip">0</span></button>
 <button type="button" data-grupo="grupoRoles" aria-pressed="false">Roles</button>
@@ -169,12 +171,14 @@ ${HTML_ESTADISTICAS}
 </div>
 
 <div id="grupoFicha" class="grupo oculto">
+${HTML_PEDIDOS}
 <section>
 <div class="fila"><h2>Buscar persona</h2><button id="sincronizar" type="button">Actualizar equipos desde Mist</button></div>
 <label class="buscar"><span class="sr">Buscar estudiante</span><input id="buscarEst" type="search" placeholder="Nombre, correo o curso (p. ej. «andrade» o «2do bgu honestos»)" autocomplete="off"></label>
 <ul id="resultados" class="resultados"></ul>
 </section>
 <section id="ficha" class="oculto" aria-live="polite"></section>
+${HTML_PERSONAS}
 </div>
 
 <div id="grupoInvitados" class="grupo oculto">
@@ -713,6 +717,8 @@ ${HTML_ESTADISTICAS}
       var g = f.estadoGoogle ? 'Google: ' + (f.estadoGoogle === 'activo' ? 'unidad ' + (f.unidad || '/') : 'cuenta ' + f.estadoGoogle) : 'Sin datos de Google todavía';
       c.appendChild(el('p', 'vacio', g));
     }
+    var ORIGEN_FICHA = { listado: 'Su rol sale del listado de estudiantes.', manual: 'Rol asignado a mano por TI' + '.', google: 'Su rol sale de su unidad de Google.' };
+    c.appendChild(el('p', 'vacio', f.origen ? ORIGEN_FICHA[f.origen] : 'No tiene rol: asígnale uno con «Cambiar rol o curso».'));
     if (f.bloqueo) c.appendChild(el('p', 'vacio', 'Bloqueado el ' + fechaIso(f.bloqueo.cuando) + ' por ' + (f.bloqueo.actor || 'TI') + (f.bloqueo.motivo ? ': ' + f.bloqueo.motivo : '')));
 
     var cuadros = el('div', 'cuadros');
@@ -743,6 +749,10 @@ ${HTML_ESTADISTICAS}
     });
     if (!f.bloqueo) boton('Dar 1 clave extra', null, function(){ accion('extra', 'Motivo de la clave extra (opcional):'); });
     if (f.claveActiva) boton('Revocar clave', 'peligro', function(){ accion('revocar', 'Motivo de la revocación (opcional). Sus equipos se desconectarán:'); });
+    boton('Cambiar rol o curso', null, function(){
+      prepararRegistro({ correo: f.correo, nombre: f.nombreListado || f.nombre, perfil: f.asignacion ? f.asignacion.perfil : f.perfil,
+        nivel: f.asignacion ? f.asignacion.nivel : f.nivel, paralelo: f.asignacion ? f.asignacion.paralelo : f.paralelo });
+    });
     if (!f.esEstudiante) boton('Consultar Google ahora', null, function(){ accion('refrescar'); });
     if (f.bloqueo) boton('Desbloquear acceso', null, function(){ accion('desbloquear', null, '¿Desbloquear el acceso al portal?'); });
     else boton('Bloquear acceso', 'peligro', function(){ accion('bloquear', 'Motivo del bloqueo. Se revoca su clave y no podrá generar otra:'); });
@@ -1056,6 +1066,7 @@ ${HTML_ESTADISTICAS}
     }
     return Promise.all([cargarClaves(), cargarClientes()]);
   }).catch(function(e){ mostrarError(e.message); });
+${JS_PERSONAS}
 ${JS_ESTADISTICAS}
 })();
 </script>

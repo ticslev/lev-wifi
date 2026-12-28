@@ -24,6 +24,16 @@ propio.
 
 ---
 
+## Fase 7: personas, roles asignados a mano y pedidos de acceso
+
+En **Personas** de la consola:
+
+- **Todas las personas:** tabla con nombre, correo, rol, curso, VLAN, rol de Mist, origen del rol (Listado, Asignado por TI o Google) y estado de la clave. Filtros por rol, curso, origen y clave; exportación CSV.
+- **Registrar persona o cambiar su rol:** correo, nombre, rol y, si es estudiante, nivel y paralelo. El rol asignado a mano manda sobre el listado y sobre Google, y la importación del listado no lo borra. «Quitar» devuelve a la persona a su rol del listado o de Google.
+- **Pedidos de acceso:** una cuenta @lev.edu.ec sin rol ve en el portal el formulario «Pide tu acceso a la red» (rol, nivel, paralelo, mensaje). TI lo aprueba (puede corregir rol y curso) o no lo aprueba, con una respuesta que la persona ve en el portal.
+
+Si cambias el rol o el curso de alguien que ya tiene clave, la consola avisa: hay que generarle una clave nueva para que Mist use el rol y la VLAN nuevos.
+
 ## Fase 6: estadísticas en la consola
 
 La consola tiene ahora un menú lateral. Arriba, las estadísticas:

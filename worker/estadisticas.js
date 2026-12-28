@@ -94,7 +94,7 @@ export async function estadisticasGenerales(env, url) {
 
   const [perfiles, estudiantes, personal, activas, nuevas, claves90, revocadas, extras, equipos, horas, pendientes, inv, bloqueos] = await Promise.all([
     leerPerfiles(env),
-    todos(env.DB, 'SELECT correo, nivel, paralelo FROM estudiantes'),
+    todos(env.DB, "SELECT correo, nivel, paralelo FROM (SELECT correo, nombre, nivel, paralelo FROM estudiantes WHERE correo NOT IN (SELECT correo FROM asignaciones) UNION ALL SELECT correo, COALESCE(nombre, correo), nivel, paralelo FROM asignaciones WHERE perfil = 'estudiante')"),
     todos(env.DB, "SELECT correo, unidad FROM personal WHERE estado = 'activo'"),
     todos(env.DB, 'SELECT correo, perfil FROM claves WHERE revocada IS NULL'),
     uno(env.DB, 'SELECT COUNT(*) AS n FROM (SELECT correo, MIN(creada) AS m FROM claves GROUP BY correo) WHERE m >= ?', r.desde),
@@ -294,7 +294,7 @@ export async function estadisticasGrupo(env, url) {
   const perfil = perfiles[perfilId];
   if (!perfil) return error('Rol desconocido');
 
-  const cursos = await todos(env.DB, 'SELECT nivel, paralelo, COUNT(*) AS n FROM estudiantes GROUP BY nivel, paralelo');
+  const cursos = await todos(env.DB, "SELECT nivel, paralelo, COUNT(*) AS n FROM (SELECT correo, nombre, nivel, paralelo FROM estudiantes WHERE correo NOT IN (SELECT correo FROM asignaciones) UNION ALL SELECT correo, COALESCE(nombre, correo), nivel, paralelo FROM asignaciones WHERE perfil = 'estudiante') GROUP BY nivel, paralelo");
   const opciones = cursos.filter((c) => reglaDe(c.nivel)).map((c) => ({ nivel: c.nivel, paralelo: c.paralelo, etiqueta: etiquetaCurso(c.nivel, c.paralelo) }));
 
   let personas = [];
@@ -304,7 +304,7 @@ export async function estadisticasGrupo(env, url) {
   if (perfilId === 'estudiante') {
     const elegido = opciones.find((o) => o.nivel === nivelQ && o.paralelo === paraleloQ) || opciones[0];
     if (!elegido) return json({ opciones, perfil: perfilId, personas: [], vacio: true });
-    personas = (await todos(env.DB, 'SELECT correo, nombre FROM estudiantes WHERE nivel = ? AND paralelo = ?', elegido.nivel, elegido.paralelo))
+    personas = (await todos(env.DB, "SELECT correo, nombre FROM (SELECT correo, nombre, nivel, paralelo FROM estudiantes WHERE correo NOT IN (SELECT correo FROM asignaciones) UNION ALL SELECT correo, COALESCE(nombre, correo), nivel, paralelo FROM asignaciones WHERE perfil = 'estudiante') WHERE nivel = ? AND paralelo = ?", elegido.nivel, elegido.paralelo))
       .map((p) => ({ correo: p.correo, nombre: nombreBonito(p.nombre) }));
     grupo = rolMist(elegido.nivel, elegido.paralelo);
     titulo = elegido.etiqueta;
@@ -315,8 +315,11 @@ export async function estadisticasGrupo(env, url) {
     grupo = 'invitado';
   } else {
     const pers = await todos(env.DB, "SELECT correo, nombre, unidad FROM personal WHERE estado = 'activo'");
-    personas = pers.filter((p) => { const x = perfilPorUnidad(perfiles, p.unidad); return x && x.id === perfilId; })
-      .map((p) => ({ correo: p.correo, nombre: p.nombre || p.correo, unidad: p.unidad }));
+    const asig = await todos(env.DB, 'SELECT correo, nombre, perfil FROM asignaciones');
+    const manual = new Map(asig.map((a) => [a.correo, a]));
+    personas = pers.filter((p) => { if (manual.has(p.correo)) return false; const x = perfilPorUnidad(perfiles, p.unidad); return x && x.id === perfilId; })
+      .map((p) => ({ correo: p.correo, nombre: p.nombre || p.correo, unidad: p.unidad }))
+      .concat(asig.filter((a) => a.perfil === perfilId).map((a) => ({ correo: a.correo, nombre: a.nombre || a.correo })));
     grupo = perfil.rolMist;
   }
   const correos = JSON.stringify(personas.map((p) => p.correo));

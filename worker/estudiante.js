@@ -18,6 +18,7 @@ import { situacion, crearClaveEstudiante, MOTIVOS, TIPOS_EQUIPO } from './claves
 import { VERSION } from './politica.js';
 import { svgWifi } from './qr.js';
 import { json, error, CABECERAS_BASE } from './util.js';
+import { ultimoPedido, opcionesCurso, apiPedirAcceso } from './asignaciones.js';
 
 const MOTIVOS_ESTUDIANTE = ['primera', 'compartida', 'cambio', 'equipo'];
 
@@ -69,6 +70,11 @@ export async function apiYo(env, sesion) {
     conectados: 0,
     clave: null,
   };
+  // Sin rol: puede pedir uno a TI desde el portal.
+  if (s.motivo === 'sin-perfil') {
+    respuesta.pedidoAcceso = await ultimoPedido(env, s.correo);
+    respuesta.cursos = (await opcionesCurso(env)).map((o) => ({ nivel: o.nivel, etiqueta: o.etiqueta, paralelos: o.paralelos }));
+  }
 
   if (s.permitido && s.activa) {
     const k = await obtenerClave(env, s.activa.id);
@@ -231,4 +237,9 @@ export async function apiSolicitudes(request, env, sesion) {
   );
   await registrarEvento(env.DB, { correo: sesion.correo, actor: sesion.correo, accion: 'solicitud', detalle: { motivo: TEMAS[tema] } });
   return json({ ok: true }, 201);
+}
+
+export async function apiPedirAccesoPortal(request, env, sesion) {
+  const s = await situacion(env, sesion.correo, sesion.nombre);
+  return apiPedirAcceso(request, env, sesion, s);
 }

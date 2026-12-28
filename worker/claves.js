@@ -36,9 +36,30 @@ export function nombreBonito(texto) {
 // generar o mostrar su clave: perfil, VLAN, rol de Mist, límites y clave activa.
 export async function situacion(env, correo, nombreSesion = null) {
   const perfiles = await leerPerfiles(env);
-  const est = await uno(env.DB, 'SELECT nombre, nivel, paralelo FROM estudiantes WHERE correo = ?', correo);
-  const pers = est ? null : await datosPersonal(env, correo);
-  const perfil = est ? perfiles.estudiante : pers && pers.estado === 'activo' ? perfilPorUnidad(perfiles, pers.unidad) : null;
+  // Prioridad: rol asignado a mano por TI > listado de estudiantes > unidad de Google.
+  const asig = await uno(env.DB, 'SELECT nombre, perfil, nivel, paralelo FROM asignaciones WHERE correo = ?', correo);
+  let est = null;
+  let pers = null;
+  let perfil = null;
+  let origen = null;
+  if (asig && asig.perfil === 'estudiante') {
+    est = { nombre: asig.nombre, nivel: asig.nivel, paralelo: asig.paralelo };
+    perfil = perfiles.estudiante;
+    origen = 'manual';
+  } else if (asig && perfiles[asig.perfil] && asig.perfil !== 'invitado') {
+    perfil = perfiles[asig.perfil];
+    origen = 'manual';
+  } else {
+    est = await uno(env.DB, 'SELECT nombre, nivel, paralelo FROM estudiantes WHERE correo = ?', correo);
+    if (est) {
+      perfil = perfiles.estudiante;
+      origen = 'listado';
+    } else {
+      pers = await datosPersonal(env, correo);
+      perfil = pers && pers.estado === 'activo' ? perfilPorUnidad(perfiles, pers.unidad) : null;
+      if (perfil) origen = 'google';
+    }
+  }
   const lim = perfil || perfiles.estudiante;
 
   const bloqueo = await uno(env.DB, 'SELECT cuando, actor, motivo FROM bloqueos WHERE correo = ?', correo);
@@ -55,12 +76,14 @@ export async function situacion(env, correo, nombreSesion = null) {
     'SELECT id, creada, nombre_mist, perfil, equipos FROM claves WHERE correo = ? AND revocada IS NULL ORDER BY creada DESC LIMIT 1',
     correo
   );
-  const nombre = nombreSesion || (activa && activa.nombre_mist) || nombreBonito(est && est.nombre) || (pers && pers.nombre) || correo.split('@')[0];
+  const nombre = nombreSesion || (activa && activa.nombre_mist) || nombreBonito(est && est.nombre) || (pers && pers.nombre) || (asig && asig.nombre) || correo.split('@')[0];
   const curso = est ? etiquetaCurso(est.nivel, est.paralelo) : null;
   const base = {
     correo,
     nombre,
-    nombreListado: est ? est.nombre : null,
+    nombreListado: est ? est.nombre || nombreSesion || correo : null,
+    origen,
+    asignacion: asig ? { perfil: asig.perfil, nivel: asig.nivel, paralelo: asig.paralelo } : null,
     red: env.MIST_SSID || '',
     perfil: perfil ? perfil.id : null,
     perfilNombre: perfil ? perfil.nombre : null,
@@ -182,6 +205,7 @@ export async function revocarRetirados(env, actor = 'automático') {
     env.DB,
     `SELECT id, correo FROM claves
       WHERE revocada IS NULL AND perfil = 'estudiante' AND correo NOT IN (SELECT correo FROM estudiantes)
+        AND correo NOT IN (SELECT correo FROM asignaciones WHERE perfil = 'estudiante')
       LIMIT 8`
   );
   let revocadas = 0;
@@ -196,7 +220,7 @@ export async function revocarRetirados(env, actor = 'automático') {
   }
   const quedan = await uno(
     env.DB,
-    "SELECT COUNT(*) AS n FROM claves WHERE revocada IS NULL AND perfil = 'estudiante' AND correo NOT IN (SELECT correo FROM estudiantes)"
+    "SELECT COUNT(*) AS n FROM claves WHERE revocada IS NULL AND perfil = 'estudiante' AND correo NOT IN (SELECT correo FROM estudiantes) AND correo NOT IN (SELECT correo FROM asignaciones WHERE perfil = 'estudiante')"
   );
   return { revocadas, errores, pendientes: quedan ? quedan.n : 0 };
 }
@@ -211,6 +235,7 @@ export async function revisarPersonal(env, actor = 'automático') {
     env.DB,
     `SELECT c.id, c.correo, c.perfil FROM claves c LEFT JOIN personal p ON p.correo = c.correo
       WHERE c.revocada IS NULL AND c.perfil <> 'estudiante' AND (p.verificado IS NULL OR p.verificado < ?)
+        AND c.correo NOT IN (SELECT correo FROM asignaciones)
       LIMIT 5`,
     hace12
   );
