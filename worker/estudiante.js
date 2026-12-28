@@ -29,6 +29,8 @@ export const TEMAS = {
   otro: 'Otro',
 };
 
+// Mist pone «Unknown» cuando no sabe el sistema: no se muestra.
+const soVisible = (x) => (x && !/^unknown$/i.test(String(x).trim()) ? x : null);
 const VEINTE_MIN = 20 * 60 * 1000;
 
 async function politicaDe(env, correo) {
@@ -207,7 +209,7 @@ async function dispositivosDeClave(env, activa) {
     return {
       tipo,
       nombre: d.nombre || [d.fabricante, d.modelo || d.familia].filter(Boolean).join(' ') || TIPOS_EQUIPO[tipo],
-      detalle: [d.nombre ? [d.fabricante, d.modelo || d.familia].filter(Boolean).join(' ') : null, d.so].filter(Boolean).join(' · '),
+      detalle: [d.nombre ? [d.fabricante, d.modelo || d.familia].filter(Boolean).join(' ') : null, soVisible(d.so)].filter(Boolean).join(' · '),
       conectado: ahora - Date.parse(d.ultima) < VEINTE_MIN,
       ultima: d.ultima,
       declarado: i >= 0 || !declarados.length,
@@ -233,7 +235,7 @@ export async function apiMisEquipos(env, sesion) {
     equipos: filas.map((d) => ({
       nombre: d.nombre || null,
       equipo: [d.fabricante, d.modelo || d.familia].filter(Boolean).join(' ') || 'Equipo',
-      so: d.so || null,
+      so: soVisible(d.so),
       tipo: tipoDeEquipo(d),
       zona: zonaDeAp(d.ap),
       primera: d.primera,

@@ -101,7 +101,7 @@ export async function estadisticasGenerales(env, url) {
     todos(env.DB, 'SELECT correo, perfil, creada, motivo FROM claves WHERE creada >= ?', hace90),
     todos(env.DB, "SELECT perfil, COUNT(*) AS n FROM claves WHERE revocada >= ? AND COALESCE(motivo_revocacion, '') NOT LIKE 'Reemplazada%' GROUP BY perfil", r.desde),
     todos(env.DB, 'SELECT correo, COUNT(*) AS n FROM extras WHERE cuando >= ? GROUP BY correo', hace90),
-    todos(env.DB, `SELECT d.mac, d.correo, d.clave_id, d.fabricante, d.modelo, d.familia, d.so, d.ap, d.ultima, k.perfil, k.equipos, k.activa
+    todos(env.DB, `SELECT d.mac, d.correo, d.clave_id, d.nombre, d.fabricante, d.modelo, d.familia, d.so, d.ap, d.ultima, k.perfil, k.equipos, k.activa
       FROM dispositivos AS d JOIN ${CLAVES_TODAS} AS k ON k.id = d.clave_id WHERE d.ultima >= ?`, desdeEquipos),
     promediosPorHora(env, desdeHoras),
     uno(env.DB, "SELECT COUNT(*) AS n FROM solicitudes WHERE estado = 'pendiente'"),
@@ -435,7 +435,7 @@ export async function estadisticasEquipos(env, url) {
     LEFT JOIN invitados AS i ON i.clave_id = d.clave_id`;
   const like = `%${q.replace(/[%_]/g, '')}%`;
   const [ultimos30, lista, perfiles] = await Promise.all([
-    todos(env.DB, `SELECT d.mac, d.primera, d.fabricante, d.modelo, d.familia, d.so, k.equipos, k.activa
+    todos(env.DB, `SELECT d.mac, d.primera, d.nombre, d.fabricante, d.modelo, d.familia, d.so, k.equipos, k.activa
       FROM dispositivos AS d JOIN ${CLAVES_TODAS} AS k ON k.id = d.clave_id WHERE d.ultima >= ?`, hace30),
     todos(env.DB, `${base} ${q ? `WHERE lower(d.mac) LIKE ?1 OR lower(COALESCE(d.fabricante,'')) LIKE ?1 OR lower(COALESCE(d.modelo,'')) LIKE ?1
         OR lower(COALESCE(d.nombre,'')) LIKE ?1 OR lower(d.correo) LIKE ?1 OR lower(COALESCE(e.nombre, p.nombre, i.nombre, '')) LIKE ?1` : ''}

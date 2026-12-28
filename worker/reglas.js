@@ -91,11 +91,15 @@ export function zonaDeAp(nombre) {
 
 // Tipo de equipo a partir de lo que informa Mist: celular, tableta, computadora u otro.
 export function tipoDeEquipo(d) {
-  const t = `${d.familia || ''} ${d.so || ''} ${d.modelo || ''} ${d.fabricante || ''}`.toLowerCase();
-  if (/ipad|tablet|tab\b|galaxy tab|lenovo tab/.test(t)) return 'tableta';
-  if (/windows|mac ?os|macbook|chrome|linux|laptop|notebook/.test(t)) return 'computadora';
-  if (/android|ios|iphone|phone|mobile|galaxy|redmi|xiaomi|motorola|huawei|honor|oppo|vivo/.test(t)) return 'celular';
-  return d.familia || d.so || d.modelo ? 'otro' : 'celular';
+  // También el nombre del equipo (p. ej. "motorola-edge-50-fusion"). Mist suele
+  // informar "Linux" o "Unknown" como sistema de los Android, así que las
+  // pistas de celular se revisan antes que las de computadora.
+  const t = `${d.familia || ''} ${d.so || ''} ${d.modelo || ''} ${d.fabricante || ''} ${d.nombre || ''}`.toLowerCase();
+  if (/ipad|tablet|\btab\b|galaxy[ -]?tab|lenovo[ -]?tab|matepad|kindle|fire hd/.test(t)) return 'tableta';
+  if (/android|iphone|\bios\b|phone|mobile|galaxy|redmi|xiaomi|\bpoco|motorola|\bmoto|huawei|honor|oppo|vivo|realme|oneplus|pixel|nokia|tecno|infinix|\bzte/.test(t)) return 'celular';
+  if (/windows|mac ?os|macbook|imac|chrome ?os|chromebook|laptop|notebook|thinkpad|ideapad|vivobook|pavilion|inspiron|latitude/.test(t)) return 'computadora';
+  if (/linux|ubuntu/.test(t)) return 'computadora';
+  return d.familia || d.modelo ? 'otro' : 'celular';
 }
 
 // Sistema operativo agrupado para las estadísticas.
