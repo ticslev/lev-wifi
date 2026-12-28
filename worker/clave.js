@@ -1,10 +1,10 @@
 // Generador de claves fáciles de dictar y escribir en un celular:
-// cuatro palabras + dos dígitos, p. ej. "ceibo-lago-72-norte-pan".
+// una palabra + cuatro dígitos, p. ej. "ceibo4821" (decisión de TI, dic 2026).
 // Usa el generador criptográfico del Worker (crypto.getRandomValues).
 //
-// Nota: es suficiente para la fase de pruebas. Antes de producción se
-// revisará la longitud según el riesgo de que capturen el saludo WPA2
-// y prueben claves por fuerza bruta fuera de línea.
+// Ojo: son ~1,3 millones de combinaciones. Quien capture el saludo WPA2 de
+// un equipo puede probarlas todas fuera de línea en poco tiempo. La clave
+// sigue siendo personal y limitada a pocos equipos, pero no es fuerte.
 
 const PALABRAS = [
   'agua', 'aire', 'alba', 'ancla', 'arco', 'arena', 'astro', 'avena',
@@ -33,8 +33,11 @@ function aleatorio(n) {
   return buf[0] % n;
 }
 
+// WPA2 pide al menos 8 caracteres: solo palabras de 4 letras o más.
+const PALABRAS_CLAVE = PALABRAS.filter((p) => p.length >= 4);
+
 export function generarClave() {
-  const p = () => PALABRAS[aleatorio(PALABRAS.length)];
-  const numero = String(aleatorio(90) + 10);
-  return [p(), p(), numero, p(), p()].join('-');
+  const palabra = PALABRAS_CLAVE[aleatorio(PALABRAS_CLAVE.length)];
+  const numero = String(aleatorio(10000)).padStart(4, '0');
+  return palabra + numero;
 }

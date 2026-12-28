@@ -972,7 +972,7 @@ ${encabezado('Cómo conectarme')}
 ${LAPTOP_PEQUENA}
 </div>
 <h2>Si algo no funciona</h2>
-<details><summary>Dice «contraseña incorrecta»</summary><p>Olvida la red en tu equipo y vuelve a escribir la clave con los guiones. Si generaste una nueva, la anterior ya no sirve.</p></details>
+<details><summary>Dice «contraseña incorrecta»</summary><p>Olvida la red en tu equipo y vuelve a escribir la clave: todo en minúsculas, la palabra y los cuatro números juntos, sin espacios. Si generaste una nueva, la anterior ya no sirve.</p></details>
 <details><summary>No se conecta otro equipo</summary><p>Tu clave sirve para <span class="t-equipos">1 equipo</span> a la vez. Revisa en «Equipos» cuál la está usando. Para cambiar de equipo, genera una clave nueva en «Ayuda».</p></details>
 <details><summary>Conectado, pero sin internet</summary><p>Desactiva cualquier VPN o «datos privados» del navegador. Si sigue igual, escríbenos desde «Ayuda».</p></details>
 </section>

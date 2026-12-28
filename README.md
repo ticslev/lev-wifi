@@ -167,7 +167,7 @@ La consola tiene tres pestañas:
 |---|---|
 | Nombre de clave | Nombre de la cuenta de Google |
 | Email | Correo de Google |
-| Frase de contraseña | Generada por el portal (cuatro palabras y un número) |
+| Frase de contraseña | Generada por el portal (una palabra y cuatro dígitos, p. ej. `ceibo4821`) |
 | Uso | Múltiples usuarios, con máximo `MAX_DISPOSITIVOS` (2 por defecto) |
 | ID de VLAN | La del nivel (tabla de abajo) |
 | Rol | Grado + nivel + paralelo, sin espacios, tildes ni ñ: `2doBGUHonestos` |
@@ -246,7 +246,7 @@ listan ni se pueden borrar desde aquí, y sus dispositivos no aparecen.
 - `worker/acceso.js`: verifica la firma del token de Cloudflare Access.
 - `worker/mist.js`: llamadas a la API de Mist.
 - `worker/db.js`: tablas de D1.
-- `worker/clave.js`: generador de claves (cuatro palabras y un número).
+- `worker/clave.js`: generador de claves (una palabra y cuatro dígitos).
 - `pruebas/servidor-local.mjs`: prueba local con Access, Mist y D1 simulados.
 
 ---

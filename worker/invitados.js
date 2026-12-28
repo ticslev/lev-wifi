@@ -197,7 +197,7 @@ export async function atenderInvitado(env, c, actor) {
     creada = await crearClave(env, datos);
   } catch (e) {
     if (!(e instanceof ErrorMist && e.estado === 400)) throw e;
-    creada = await crearClave(env, { ...datos, name: `Invitado ${f.nombre}`.slice(0, 56) + ` #${id}` });
+    creada = await crearClave(env, { ...datos, passphrase: generarClave(), name: `Invitado ${f.nombre}`.slice(0, 56) + ` #${id}` });
   }
   if (!creada || !creada.id) return error('Mist no devolvió el ID de la clave', 502);
   await ejecutar(

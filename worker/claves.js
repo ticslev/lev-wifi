@@ -160,7 +160,7 @@ export async function crearClaveEstudiante(env, s0, motivoClave, actor, equipos 
   const red = enRedExtra ? s0.extra.red : null;
   const motivo = MOTIVOS[motivoClave] || MOTIVOS.cambio;
   const ahora = new Date().toISOString();
-  const frase = generarClave();
+  let frase = generarClave();
   const datos = {
     name: enRedExtra ? `${s.nombre} · ${red}` : s.nombre,
     email: s.correo,
@@ -193,7 +193,9 @@ export async function crearClaveEstudiante(env, s0, motivoClave, actor, equipos 
       // Si Mist rechaza el nombre (por ejemplo, porque otra clave ya se llama
       // igual), se reintenta agregando el usuario del correo.
       if (e instanceof ErrorMist && e.estado === 400) {
-        creada = await crearClave(env, { ...datos, name: `${s.nombre} (${s.correo.split('@')[0]})` });
+        // (o la frase, si por casualidad ya la tiene otra clave de la red).
+        frase = generarClave();
+        creada = await crearClave(env, { ...datos, passphrase: frase, name: `${s.nombre} (${s.correo.split('@')[0]})` });
       } else {
         throw e;
       }
