@@ -96,7 +96,7 @@ export async function estadisticasGenerales(env, url) {
     leerPerfiles(env),
     todos(env.DB, "SELECT correo, nivel, paralelo FROM (SELECT correo, nombre, nivel, paralelo FROM estudiantes WHERE correo NOT IN (SELECT correo FROM asignaciones) UNION ALL SELECT correo, COALESCE(nombre, correo), nivel, paralelo FROM asignaciones WHERE perfil = 'estudiante')"),
     todos(env.DB, "SELECT correo, unidad FROM personal WHERE estado = 'activo'"),
-    todos(env.DB, 'SELECT correo, perfil FROM claves WHERE revocada IS NULL'),
+    todos(env.DB, 'SELECT correo, perfil FROM claves WHERE revocada IS NULL AND red IS NULL'),
     uno(env.DB, 'SELECT COUNT(*) AS n FROM (SELECT correo, MIN(creada) AS m FROM claves GROUP BY correo) WHERE m >= ?', r.desde),
     todos(env.DB, 'SELECT correo, perfil, creada, motivo FROM claves WHERE creada >= ?', hace90),
     todos(env.DB, "SELECT perfil, COUNT(*) AS n FROM claves WHERE revocada >= ? AND COALESCE(motivo_revocacion, '') NOT LIKE 'Reemplazada%' GROUP BY perfil", r.desde),
@@ -329,7 +329,7 @@ export async function estadisticasGrupo(env, url) {
   const [activas, usadas, extras, bloqueos, claves, equipos, horas] = await Promise.all([
     perfilId === 'invitado'
       ? todos(env.DB, "SELECT clave_id AS id, correo, NULL AS equipos, atendida AS creada FROM invitados WHERE estado = 'aprobada' AND vence > ? AND correo IN (SELECT value FROM json_each(?))", new Date(r.ahora).toISOString(), correos)
-      : todos(env.DB, 'SELECT id, correo, equipos, creada FROM claves WHERE revocada IS NULL AND correo IN (SELECT value FROM json_each(?))', correos),
+      : todos(env.DB, 'SELECT id, correo, equipos, creada FROM claves WHERE revocada IS NULL AND red IS NULL AND correo IN (SELECT value FROM json_each(?))', correos),
     todos(env.DB, 'SELECT correo, COUNT(*) AS n FROM claves WHERE creada >= ? AND motivo <> ? AND correo IN (SELECT value FROM json_each(?)) GROUP BY correo', hace90, MOTIVOS.ti, correos),
     todos(env.DB, 'SELECT correo, COUNT(*) AS n FROM extras WHERE cuando >= ? AND correo IN (SELECT value FROM json_each(?)) GROUP BY correo', hace90, correos),
     todos(env.DB, 'SELECT correo FROM bloqueos WHERE correo IN (SELECT value FROM json_each(?))', correos),

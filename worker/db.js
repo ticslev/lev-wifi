@@ -197,6 +197,26 @@ async function migrar(db) {
   if (!nombres.has('equipos')) {
     await db.prepare('ALTER TABLE claves ADD COLUMN equipos TEXT').run();
   }
+  // Red de la clave: NULL = la red principal (MIST_SSID); si no, el SSID de la
+  // red adicional del rol (p. ej. LEV_MOVIL para el celular de asistencia).
+  if (!nombres.has('red')) {
+    await db.prepare('ALTER TABLE claves ADD COLUMN red TEXT').run();
+  }
+  const colsP = await db.prepare('PRAGMA table_info(perfiles)').all();
+  const nombresP = new Set((colsP.results || []).map((c) => c.name));
+  if (!nombresP.has('red_extra')) {
+    for (const sql of [
+      'ALTER TABLE perfiles ADD COLUMN red_extra TEXT',
+      'ALTER TABLE perfiles ADD COLUMN vlan_extra INTEGER',
+      'ALTER TABLE perfiles ADD COLUMN rol_extra TEXT',
+      'ALTER TABLE perfiles ADD COLUMN max_extra INTEGER',
+      // Lo definido por TI (dic 2026): todo el personal tiene una segunda clave
+      // para el celular de asistencia en LEV_MOVIL (VLAN 30, 1 equipo); los
+      // profesores usan la VLAN 30 en LEV con hasta 4 equipos.
+      "UPDATE perfiles SET red_extra = 'LEV_MOVIL', vlan_extra = 30, rol_extra = 'Asistencia', max_extra = 1 WHERE id IN ('profesor', 'directivo', 'administrativo')",
+      "UPDATE perfiles SET vlan = COALESCE(vlan, 30), rol_mist = COALESCE(rol_mist, 'Profesores'), max_dispositivos = 4 WHERE id = 'profesor'",
+    ]) await db.prepare(sql).run();
+  }
 }
 
 let listo = null;

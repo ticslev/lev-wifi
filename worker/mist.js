@@ -82,7 +82,7 @@ export async function listarClaves(env, { todas = false } = {}) {
 }
 
 export async function crearClave(env, datos) {
-  return llamar(env, 'POST', `${sitio(env)}/psks`, { ...datos, ssid: env.MIST_SSID });
+  return llamar(env, 'POST', `${sitio(env)}/psks`, { ...datos, ssid: datos.ssid || env.MIST_SSID });
 }
 
 // Cambia campos de una clave del portal (límite de equipos, VLAN, rol).

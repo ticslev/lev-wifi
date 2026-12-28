@@ -740,6 +740,19 @@ ${HTML_PERSONAS}
     c3.appendChild(el('strong', null, conectados + ' de ' + f.maxDispositivos));
     c3.appendChild(el('span', null, f.equipos.length + ' equipo(s) registrados en total'));
     cuadros.appendChild(c1); cuadros.appendChild(c2); cuadros.appendChild(c3);
+    if (f.redExtra) {
+      var c4 = el('div', 'cuadro'); c4.appendChild(el('span', null, 'Clave de ' + f.redExtra.red + ' (VLAN ' + f.redExtra.vlan + ')'));
+      if (f.claveExtra) {
+        c4.appendChild(el('strong', 'mono', f.claveExtra.frase || '••••••••••'));
+        c4.appendChild(el('span', null, 'Desde ' + fechaIso(f.claveExtra.creada) + ' · ' + f.redExtra.maxDispositivos + ' equipo(s)'));
+        if (!f.claveExtra.frase) {
+          var verE = el('button', 'enlace', 'Ver la clave'); verE.type = 'button';
+          verE.addEventListener('click', function(){ abrirFicha(f.correo, true); });
+          c4.appendChild(verE);
+        }
+      } else c4.appendChild(el('strong', null, 'Ninguna'));
+      cuadros.appendChild(c4);
+    }
     c.appendChild(cuadros);
 
     var acc = el('div', 'acciones-ficha');
@@ -749,6 +762,10 @@ ${HTML_PERSONAS}
     });
     if (!f.bloqueo) boton('Dar 1 clave extra', null, function(){ accion('extra', 'Motivo de la clave extra (opcional):'); });
     if (f.claveActiva) boton('Revocar clave', 'peligro', function(){ accion('revocar', 'Motivo de la revocación (opcional). Sus equipos se desconectarán:'); });
+    if (f.redExtra && f.permitido) boton(f.claveExtra ? 'Nueva clave de ' + f.redExtra.red + ' (TI)' : 'Generar clave de ' + f.redExtra.red + ' (TI)', null, function(){
+      accion('generar-extra', null, f.claveExtra ? 'Se reemplazará su clave de ' + f.redExtra.red + ' y su celular se desconectará. ¿Continuar?' : null);
+    });
+    if (f.claveExtra) boton('Revocar clave de ' + f.redExtra.red, 'peligro', function(){ accion('revocar-extra', 'Motivo de la revocación (opcional):'); });
     boton('Cambiar rol o curso', null, function(){
       prepararRegistro({ correo: f.correo, nombre: f.nombreListado || f.nombre, perfil: f.asignacion ? f.asignacion.perfil : f.perfil,
         nivel: f.asignacion ? f.asignacion.nivel : f.nivel, paralelo: f.asignacion ? f.asignacion.paralelo : f.paralelo });
@@ -769,9 +786,9 @@ ${HTML_PERSONAS}
 
     c.appendChild(el('h4', null, 'Historial de claves'));
     if (f.claves.length) {
-      c.appendChild(tabla(['Creada', 'Motivo', 'Para', 'Nombre en Mist', 'Rol', 'VLAN', 'Estado'],
+      c.appendChild(tabla(['Creada', 'Red', 'Motivo', 'Para', 'Nombre en Mist', 'Rol', 'VLAN', 'Estado'],
         f.claves.map(function(k){
-          return [fechaIso(k.creada), k.motivo, k.equipos, k.nombreMist, k.rol, k.vlan,
+          return [fechaIso(k.creada), k.red, k.motivo, k.equipos, k.nombreMist, k.rol, k.vlan,
             k.activa ? 'Activa' : 'Revocada el ' + fechaIso(k.revocada) + (k.motivoRevocacion ? ': ' + k.motivoRevocacion : '')];
         })));
     } else c.appendChild(el('p', 'vacio', 'Todavía no ha generado claves.'));
@@ -900,7 +917,7 @@ ${HTML_PERSONAS}
     var lin = el('div'); lin.appendChild(estado);
     if (p.id !== 'invitado') lin.appendChild(document.createTextNode('  ' + p.clavesActivas + ' clave(s) activa(s)'));
     caja.appendChild(lin);
-    var campos = el('div', 'campos'), vlan = null, rol = null, uni = null, dias = null, lim = null;
+    var campos = el('div', 'campos'), vlan = null, rol = null, uni = null, dias = null, lim = null, redEx = null, vlanEx = null, rolEx = null, maxEx = null;
     if (p.id === 'estudiante') {
       var vl = Object.keys(niveles).map(function(n){ return n + ' → ' + niveles[n].vlan; }).join(' · ');
       var f1 = el('div', 'fijo', 'VLAN según el nivel: ' + vl);
@@ -918,6 +935,16 @@ ${HTML_PERSONAS}
       var lu = el('label', null, 'Unidades organizativas de Google (una por línea; incluye sus subunidades)');
       uni = el('textarea'); uni.value = p.unidades.join(String.fromCharCode(10)); uni.placeholder = '/Docentes';
       lu.appendChild(uni); caja.appendChild(lu);
+      var ex = p.extra || {};
+      var tEx = el('div', 'fijo', 'Red adicional (segunda clave, p. ej. el celular de asistencia). Déjala vacía si este rol no la usa.');
+      caja.appendChild(tEx);
+      var camposEx = el('div', 'campos');
+      var redEx = campoTexto('Red (SSID)', ex.red, 'LEV_MOVIL'); redEx.input.maxLength = 32;
+      var vlanEx = campoNum('VLAN', ex.vlan, 1, 4094);
+      var rolEx = campoTexto('Rol en Mist', ex.rolMist, 'Asistencia');
+      var maxEx = campoNum('Equipos', ex.maxDispositivos || 1, 1, 10);
+      [redEx, vlanEx, rolEx, maxEx].forEach(function(x){ camposEx.appendChild(x.label); });
+      caja.appendChild(camposEx);
     }
     var acc = el('div', 'acciones-ficha'), guardar = el('button', 'primario', 'Guardar'); guardar.type = 'button';
     acc.appendChild(guardar);
@@ -927,7 +954,9 @@ ${HTML_PERSONAS}
       pedir('POST', '/admin/api/perfiles', {
         id: p.id, habilitado: chk.checked, vlan: vlan ? vlan.input.value : null, rolMist: rol ? rol.input.value : null,
         unidades: uni ? uni.value : '', maxDispositivos: Number(max.input.value),
-        limiteClaves: lim ? Number(lim.input.value) : null, diasMax: dias ? Number(dias.input.value) : null
+        limiteClaves: lim ? Number(lim.input.value) : null, diasMax: dias ? Number(dias.input.value) : null,
+        redExtra: redEx ? redEx.input.value : null, vlanExtra: vlanEx ? vlanEx.input.value : null,
+        rolExtra: rolEx ? rolEx.input.value : null, maxExtra: maxEx ? Number(maxEx.input.value) : null
       }).then(function(){
         limpiarError(); cargarRoles(); cargarInvitados().catch(function(){});
       }).catch(function(e){ guardar.disabled = false; mostrarError(e.message); });

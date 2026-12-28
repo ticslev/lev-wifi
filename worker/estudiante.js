@@ -96,6 +96,19 @@ export async function apiYo(env, sesion) {
       );
     }
   }
+  // Red adicional del rol (p. ej. LEV_MOVIL para el celular de asistencia).
+  if (s.permitido && s.extra) {
+    respuesta.extra = { red: s.extra.red, maxDispositivos: s.extra.maxDispositivos, usadas: s.usadasExtra, limite: s.limite, clave: null, dispositivos: [] };
+    if (s.activaExtra) {
+      const k = await obtenerClave(env, s.activaExtra.id);
+      if (k && k.passphrase) {
+        respuesta.extra.clave = { frase: k.passphrase, creada: s.activaExtra.creada };
+        respuesta.extra.dispositivos = await dispositivosDeClave(env, s.activaExtra);
+      } else {
+        await ejecutar(env.DB, "UPDATE claves SET revocada = ?, motivo_revocacion = 'No existe en Mist' WHERE id = ?", new Date().toISOString(), s.activaExtra.id);
+      }
+    }
+  }
   return json(respuesta);
 }
 
@@ -117,13 +130,30 @@ export async function apiMiClave(request, env, sesion) {
   let cuerpo = {};
   try { cuerpo = await request.json(); } catch { /* sin cuerpo */ }
   const motivo = MOTIVOS_ESTUDIANTE.includes(cuerpo.motivo) ? cuerpo.motivo : 'primera';
-  const equipos = Array.isArray(cuerpo.equipos) ? [...new Set(cuerpo.equipos.map(String))] : [];
+  const enRedExtra = cuerpo.red === 'extra';
+  const equipos = enRedExtra ? ['celular'] : Array.isArray(cuerpo.equipos) ? [...new Set(cuerpo.equipos.map(String))] : [];
 
   const politica = await politicaDe(env, sesion.correo);
   if (!politica.aceptada) return error('Primero acepta la política de uso de la red.', 403);
 
   const s = await situacion(env, sesion.correo, sesion.nombre);
   if (!s.permitido) return error('Tu cuenta no puede generar una clave. Acércate al área de TI.', 403);
+  if (enRedExtra) {
+    if (!s.extra) return error('Tu rol no tiene una red adicional.', 403);
+    if (s.usadasExtra >= s.limite) {
+      return error(`Ya generaste ${s.limite} claves de ${s.extra.red} en los últimos ${limites(env).diasVentana} días. Escribe a TI desde «Ayuda».`, 429);
+    }
+    if (s.activaExtra && Date.now() - Date.parse(s.activaExtra.creada) < 60 * 1000) {
+      return error('Acabas de generar esta clave. Espera un minuto antes de pedir otra.', 429);
+    }
+    try {
+      const r = await crearClaveEstudiante(env, s, motivo, s.correo, equipos, true);
+      return json({ frase: r.frase, red: s.extra.red, creada: r.creada }, 201);
+    } catch (e) {
+      if (e.estado) return error(e.message.replace('La clave anterior', 'Tu clave anterior').replace('la clave.', 'tu clave.'), e.estado);
+      throw e;
+    }
+  }
   if (!equipos.length || equipos.some((t) => !Object.hasOwn(TIPOS_EQUIPO, t))) {
     return error('Elige en qué equipo vas a usar la clave.');
   }
@@ -146,12 +176,14 @@ export async function apiMiClave(request, env, sesion) {
   }
 }
 
-export async function apiQr(env, sesion) {
+export async function apiQr(env, sesion, url) {
   const s = await situacion(env, sesion.correo, sesion.nombre);
-  if (!s.permitido || !s.activa) return error('No tienes una clave activa', 404);
-  const k = await obtenerClave(env, s.activa.id);
+  const extra = url && url.searchParams.get('red') === 'extra';
+  const activa = extra ? s.activaExtra : s.activa;
+  if (!s.permitido || !activa || (extra && !s.extra)) return error('No tienes una clave activa', 404);
+  const k = await obtenerClave(env, activa.id);
   if (!k || !k.passphrase) return error('No tienes una clave activa', 404);
-  return new Response(svgWifi(s.red, k.passphrase), {
+  return new Response(svgWifi(extra ? s.extra.red : s.red, k.passphrase), {
     headers: { ...CABECERAS_BASE, 'Content-Type': 'image/svg+xml; charset=utf-8' },
   });
 }
@@ -207,7 +239,8 @@ export async function apiMisEquipos(env, sesion) {
       primera: d.primera,
       ultima: d.ultima,
       conectado: ahora - Date.parse(d.ultima) < VEINTE_MIN,
-      claveActual: !!(s.activa && d.clave_id === s.activa.id),
+      claveActual: !!((s.activa && d.clave_id === s.activa.id) || (s.activaExtra && d.clave_id === s.activaExtra.id)),
+      red: s.activaExtra && d.clave_id === s.activaExtra.id ? s.extra && s.extra.red : null,
     })),
   });
 }

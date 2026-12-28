@@ -24,6 +24,20 @@ propio.
 
 ---
 
+## Fase 8: red adicional por rol (celular de asistencia en LEV_MOVIL)
+
+Cada rol del personal puede tener una **red adicional** con su propia clave (sección Roles: SSID, VLAN, rol de Mist y equipos). Configuración inicial:
+
+| Rol | Red LEV | Red adicional |
+|---|---|---|
+| Profesor | VLAN 30, rol `Profesores`, 4 equipos | LEV_MOVIL, VLAN 30, rol `Asistencia`, 1 equipo |
+| Directivo, Administrativo | VLAN y rol a definir | LEV_MOVIL, VLAN 30, rol `Asistencia`, 1 equipo |
+
+- En el portal, el personal ve la tarjeta **Celular de asistencia** con su QR y su clave de LEV_MOVIL, que genera por su cuenta. Las claves nuevas de cada red se cuentan aparte.
+- En la ficha, TI puede generar o revocar la clave de la red adicional; bloquear a la persona revoca las dos.
+- «Aplicar a las claves activas» actualiza en Mist las claves de las dos redes con los valores de su red.
+- La red LEV_MOVIL debe ser Multi-PSK en Mist (lo es).
+
 ## Fase 7: personas, roles asignados a mano y pedidos de acceso
 
 En **Personas** de la consola:

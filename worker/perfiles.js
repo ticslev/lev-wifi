@@ -33,6 +33,8 @@ function aPerfil(f) {
     maxDispositivos: f.max_dispositivos,
     limiteClaves: f.limite_claves,
     diasMax: f.dias_max ?? null,
+    // Red adicional (segunda clave), p. ej. LEV_MOVIL para el celular de asistencia.
+    extra: f.red_extra ? { red: f.red_extra, vlan: f.vlan_extra ?? null, rolMist: f.rol_extra || null, maxDispositivos: f.max_extra || 1 } : null,
     actualizado: f.actualizado || null,
     actor: f.actor || null,
   };
@@ -153,6 +155,20 @@ export async function guardarPerfil(env, cuerpo, actor) {
     if (lista.some((u) => u.length > 200)) return { error: 'Una unidad organizativa es demasiado larga' };
     unidades = lista.join('\n');
   }
+  let extra = { red: null, vlan: null, rol: null, max: null };
+  if (PERSONAL.includes(id)) {
+    const red = String(cuerpo.redExtra || '').trim();
+    if (red) {
+      if (!/^[A-Za-z0-9 _-]{1,32}$/.test(red)) return { error: 'El nombre de la red adicional solo puede tener letras sin tildes, números, espacio, guion y guion bajo' };
+      const vlanE = enteroEn(cuerpo.vlanExtra, 1, 4094);
+      if (vlanE === null) return { error: 'La VLAN de la red adicional debe ser un número de 1 a 4094' };
+      const rolE = String(cuerpo.rolExtra || '').trim();
+      if (!RE_ROL.test(rolE)) return { error: 'Pon el rol de Mist de la red adicional (letras sin tildes, números, guion; sin espacios)' };
+      const maxE = enteroEn(cuerpo.maxExtra, 1, 10);
+      if (maxE === null) return { error: 'Equipos de la red adicional: un número de 1 a 10' };
+      extra = { red, vlan: vlanE, rol: rolE, max: maxE };
+    }
+  }
   const habilitado = !!cuerpo.habilitado;
   if (habilitado && id !== 'estudiante' && (vlan === null || !rol)) {
     return { error: 'Para habilitar este perfil pon su VLAN y su rol de Mist' };
@@ -163,8 +179,8 @@ export async function guardarPerfil(env, cuerpo, actor) {
   await ejecutar(
     env.DB,
     `UPDATE perfiles SET habilitado = ?, vlan = ?, rol_mist = ?, unidades = ?, max_dispositivos = ?, limite_claves = ?,
-       dias_max = ?, actualizado = ?, actor = ? WHERE id = ?`,
-    habilitado ? 1 : 0, vlan, rol, unidades || null, max, limite, dias, new Date().toISOString(), actor, id
+       dias_max = ?, red_extra = ?, vlan_extra = ?, rol_extra = ?, max_extra = ?, actualizado = ?, actor = ? WHERE id = ?`,
+    habilitado ? 1 : 0, vlan, rol, unidades || null, max, limite, dias, extra.red, extra.vlan, extra.rol, extra.max, new Date().toISOString(), actor, id
   );
   return { ok: true, perfil: (await leerPerfiles(env))[id] };
 }

@@ -67,13 +67,23 @@ export async function situacion(env, correo, nombreSesion = null) {
   // Las claves que genera TI no cuentan para el límite.
   const usadas = await uno(
     env.DB,
-    "SELECT COUNT(*) AS n FROM claves WHERE correo = ? AND creada >= ? AND COALESCE(motivo, '') <> ?",
+    "SELECT COUNT(*) AS n FROM claves WHERE correo = ? AND creada >= ? AND COALESCE(motivo, '') <> ? AND red IS NULL",
+    correo, desde, MOTIVOS.ti
+  );
+  const usadasExtra = await uno(
+    env.DB,
+    "SELECT COUNT(*) AS n FROM claves WHERE correo = ? AND creada >= ? AND COALESCE(motivo, '') <> ? AND red IS NOT NULL",
     correo, desde, MOTIVOS.ti
   );
   const extras = await uno(env.DB, 'SELECT COUNT(*) AS n FROM extras WHERE correo = ? AND cuando >= ?', correo, desde);
   const activa = await uno(
     env.DB,
-    'SELECT id, creada, nombre_mist, perfil, equipos FROM claves WHERE correo = ? AND revocada IS NULL ORDER BY creada DESC LIMIT 1',
+    'SELECT id, creada, nombre_mist, perfil, equipos FROM claves WHERE correo = ? AND revocada IS NULL AND red IS NULL ORDER BY creada DESC LIMIT 1',
+    correo
+  );
+  const activaExtra = await uno(
+    env.DB,
+    'SELECT id, creada, nombre_mist, perfil, equipos, red FROM claves WHERE correo = ? AND revocada IS NULL AND red IS NOT NULL ORDER BY creada DESC LIMIT 1',
     correo
   );
   const nombre = nombreSesion || (activa && activa.nombre_mist) || nombreBonito(est && est.nombre) || (pers && pers.nombre) || (asig && asig.nombre) || correo.split('@')[0];
@@ -95,7 +105,10 @@ export async function situacion(env, correo, nombreSesion = null) {
     limite: lim.limiteClaves + (extras ? extras.n : 0),
     extras: extras ? extras.n : 0,
     usadas: usadas ? usadas.n : 0,
+    usadasExtra: usadasExtra ? usadasExtra.n : 0,
+    extra: perfil && perfil.extra && perfil.id !== 'estudiante' ? perfil.extra : null,
     activa,
+    activaExtra,
     bloqueo,
   };
   if (!perfil) return { ...base, permitido: false, motivo: 'sin-perfil' };
@@ -130,12 +143,20 @@ export async function revocarClave(env, id, motivo, actor, correo) {
 // Crea la clave en Mist (borrando antes la anterior) y la registra en D1.
 // No revisa límites: eso lo decide quien llama.
 // Devuelve { frase, creada } o lanza un Error con un mensaje para mostrar.
-export async function crearClaveEstudiante(env, s, motivoClave, actor, equipos = []) {
+// Crea la clave de la red principal o, con enRedExtra, la de la red adicional
+// del rol (p. ej. LEV_MOVIL para el celular de asistencia), reemplazando la
+// que hubiera en esa misma red.
+export async function crearClaveEstudiante(env, s0, motivoClave, actor, equipos = [], enRedExtra = false) {
+  if (enRedExtra && !s0.extra) throw new Error('Este rol no tiene red adicional');
+  const s = enRedExtra
+    ? { ...s0, activa: s0.activaExtra, maxDispositivos: s0.extra.maxDispositivos, vlan: s0.extra.vlan, rol: s0.extra.rolMist, etiqueta: `${s0.etiqueta} · ${s0.extra.red}` }
+    : s0;
+  const red = enRedExtra ? s0.extra.red : null;
   const motivo = MOTIVOS[motivoClave] || MOTIVOS.cambio;
   const ahora = new Date().toISOString();
   const frase = generarClave();
   const datos = {
-    name: s.nombre,
+    name: enRedExtra ? `${s.nombre} · ${red}` : s.nombre,
     email: s.correo,
     passphrase: frase,
     usage: 'multi',
@@ -144,6 +165,7 @@ export async function crearClaveEstudiante(env, s, motivoClave, actor, equipos =
     role: s.rol,
     note: `lev-wifi · ${s.etiqueta}${equipos.length ? ' · ' + equipos.map((t) => TIPOS_EQUIPO[t]).join(', ') : ''}`,
   };
+  if (red) datos.ssid = red;
 
   // Primero se borra la clave anterior (así el nombre en Mist queda libre y
   // la clave vieja deja de funcionar). Si después falla la creación, se
@@ -187,12 +209,12 @@ export async function crearClaveEstudiante(env, s, motivoClave, actor, equipos =
 
   await ejecutar(
     env.DB,
-    'INSERT INTO claves (id, correo, nombre_mist, rol, vlan, creada, motivo, perfil, equipos) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    creada.id, s.correo, creada.name || datos.name, s.rol, s.vlan, ahora, motivo, s.perfil, equipos.length ? JSON.stringify(equipos) : null
+    'INSERT INTO claves (id, correo, nombre_mist, rol, vlan, creada, motivo, perfil, equipos, red) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    creada.id, s.correo, creada.name || datos.name, s.rol, s.vlan, ahora, motivo, s.perfil, equipos.length ? JSON.stringify(equipos) : null, red
   );
   await registrarEvento(env.DB, {
     correo: s.correo, actor, accion: s.activa ? 'clave-nueva' : 'clave-primera',
-    detalle: { id: creada.id, rol: s.rol, vlan: s.vlan, motivo, equipos },
+    detalle: { id: creada.id, rol: s.rol, vlan: s.vlan, motivo, equipos, red },
   });
   return { frase, creada: ahora };
 }

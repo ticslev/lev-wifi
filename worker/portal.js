@@ -485,6 +485,7 @@ const SCRIPT = `
     pintarGuia();
     pintarTipos();
     pintarDispositivos();
+    pintarExtra();
     mostrar();
   }
 
@@ -590,7 +591,10 @@ const SCRIPT = `
   function pintarDispositivos(){
     var lista = (datos && datos.clave && datos.dispositivos) || [];
     ver('misDispositivos', !!(datos && datos.clave));
-    var cont = $('dispLista'); cont.textContent = '';
+    pintarListaDisp($('dispLista'), lista);
+  }
+  function pintarListaDisp(cont, lista){
+    cont.textContent = '';
     if (!lista.length) cont.appendChild(el('p', 'suave', 'Cuando te conectes, tu equipo aparecerá aquí.'));
     lista.forEach(function(d){
       var fila = el('div', 'disp' + (d.pendiente ? ' pendiente' : ''));
@@ -606,6 +610,45 @@ const SCRIPT = `
       cont.appendChild(fila);
     });
   }
+
+  // ---------- Red adicional (celular de asistencia) ----------
+  var visibleEx = false;
+  function pintarExtra(){
+    var ex = datos && datos.permitido ? datos.extra : null;
+    ver('claveExtra', !!ex);
+    if (!ex) return;
+    $('exRed').textContent = ex.red; $('exRedNombre').textContent = ex.red;
+    var tiene = !!ex.clave;
+    ver('exGenerar', !tiene); ver('exCon', tiene);
+    $('exTexto').textContent = tiene
+      ? 'Úsala solo en el celular con el que registras la asistencia. Sirve para ' + ex.maxDispositivos + (ex.maxDispositivos === 1 ? ' equipo.' : ' equipos.')
+      : 'Para el celular con el que registras la asistencia. Es una clave aparte, de la red ' + ex.red + ', y sirve para ' + ex.maxDispositivos + (ex.maxDispositivos === 1 ? ' equipo.' : ' equipos.');
+    if (tiene) {
+      $('exQr').src = '/api/mi-qr.svg?red=extra&v=' + encodeURIComponent(ex.clave.creada);
+      $('exFrase').textContent = visibleEx ? ex.clave.frase : '•••• •••• •••• ••••';
+      $('exMostrar').textContent = visibleEx ? 'Ocultar' : 'Mostrar';
+      pintarListaDisp($('exDisp'), ex.dispositivos || []);
+    }
+  }
+  function generarExtra(boton, motivo){
+    boton.disabled = true;
+    return pedir('POST', '/api/mi-clave', { red: 'extra', motivo: motivo }).then(function(){
+      visibleEx = true;
+      return cargar().then(function(){ avisar('¡Listo! Conecta el celular de asistencia a la red ' + datos.extra.red + ' con esta clave.', 'ok'); });
+    }).catch(function(e){ avisar(e.message); }).then(function(){ boton.disabled = false; });
+  }
+  $('exGenerar').addEventListener('click', function(){ generarExtra(this, 'primera'); });
+  $('exNueva').addEventListener('click', function(){
+    if (!window.confirm('La clave actual de asistencia dejará de funcionar y el celular se desconectará. ¿Generar una nueva?')) return;
+    generarExtra(this, 'equipo');
+  });
+  $('exMostrar').addEventListener('click', function(){ visibleEx = !visibleEx; pintarExtra(); });
+  $('exCopiar').addEventListener('click', function(){
+    if (!datos || !datos.extra || !datos.extra.clave) return;
+    var b = this;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(datos.extra.clave.frase).then(function(){ b.textContent = 'Copiada'; setTimeout(function(){ b.textContent = 'Copiar clave'; }, 2000); }, function(){ visibleEx = true; pintarExtra(); });
+    else { visibleEx = true; pintarExtra(); }
+  });
 
   $('generarPrimera').addEventListener('click', function(){ generar(this, 'primera'); });
   $('mostrar').addEventListener('click', function(){ visible = !visible; pintarFrase(); });
@@ -638,7 +681,7 @@ const SCRIPT = `
     datosEq.appendChild(titulo);
     var linea = [d.nombre ? d.equipo : null, d.so].filter(Boolean).join(' · ');
     if (linea) datosEq.appendChild(el('span', 'linea', linea));
-    var lugar = d.zona ? ' en ' + d.zona : '';
+    var lugar = (d.zona ? ' en ' + d.zona : '') + (d.red ? ' · red ' + d.red : '');
     datosEq.appendChild(el('span', 'suave', d.conectado ? 'Ahora' + lugar : 'Visto ' + haceCuanto(d.ultima) + lugar));
     art.appendChild(ic); art.appendChild(datosEq);
     return art;
@@ -650,7 +693,7 @@ const SCRIPT = `
   function pintarEquipos(r){
     var actuales = r.equipos.filter(function(d){ return d.claveActual; });
     var anteriores = r.equipos.filter(function(d){ return !d.claveActual; }).slice(0, 5);
-    var conectados = actuales.filter(function(d){ return d.conectado; }).length;
+    var conectados = actuales.filter(function(d){ return d.conectado && !d.red; }).length;
     $('eqConectados').textContent = String(conectados);
     var seg = $('eqSegmentos'); seg.textContent = '';
     seg.style.gridTemplateColumns = 'repeat(' + r.maxDispositivos + ', minmax(0, 1fr))';
@@ -864,6 +907,24 @@ ${CELULAR_WIFI}
 <div class="dos">
 <button id="mostrar" class="boton claro" type="button">Mostrar</button>
 <button id="copiar" class="boton" type="button">Copiar clave</button>
+</div>
+</div>
+<div id="claveExtra" class="tarjeta oculto">
+<div class="saludo"><h2>Celular de asistencia</h2><span id="exRed" class="chip oro">LEV_MOVIL</span></div>
+<p id="exTexto" class="suave"></p>
+<button id="exGenerar" class="boton oculto" type="button">Generar clave de asistencia</button>
+<div id="exCon" class="pila oculto">
+<div class="clave-fila">
+<img id="exQr" class="qr" alt="Código QR de la red para el celular de asistencia" width="132" height="132">
+<div class="red"><span class="suave">Red WiFi</span><strong id="exRedNombre">LEV_MOVIL</strong><span class="suave">Escanea el código con la cámara del celular de asistencia.</span></div>
+</div>
+<div class="frase-caja"><span class="suave">Clave de asistencia</span><span id="exFrase" class="frase"></span></div>
+<div class="dos">
+<button id="exMostrar" class="boton claro" type="button">Mostrar</button>
+<button id="exCopiar" class="boton" type="button">Copiar clave</button>
+</div>
+<div id="exDisp" class="disp-lista"></div>
+<button id="exNueva" class="boton claro" type="button">Generar una clave nueva de asistencia</button>
 </div>
 </div>
 <div id="misDispositivos" class="tarjeta oculto">

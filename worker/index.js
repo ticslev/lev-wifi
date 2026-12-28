@@ -105,7 +105,7 @@ async function portal(request, env, url) {
       if (ruta === '/api/yo' && request.method === 'GET') return await apiYo(env, sesion);
       if (ruta === '/api/aceptar' && request.method === 'POST') return await apiAceptar(env, sesion);
       if (ruta === '/api/mi-clave' && request.method === 'POST') return await apiMiClave(request, env, sesion);
-      if (ruta === '/api/mi-qr.svg' && request.method === 'GET') return await apiQr(env, sesion);
+      if (ruta === '/api/mi-qr.svg' && request.method === 'GET') return await apiQr(env, sesion, url);
       if (ruta === '/api/mis-equipos' && request.method === 'GET') return await apiMisEquipos(env, sesion);
       if (ruta === '/api/solicitudes' && (request.method === 'GET' || request.method === 'POST')) return await apiSolicitudes(request, env, sesion);
       if (ruta === '/api/pedir-acceso' && request.method === 'POST') return await apiPedirAccesoPortal(request, env, sesion);

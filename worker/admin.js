@@ -211,14 +211,19 @@ async function ficha(env, correo, conFrase) {
     if (!alguna && !s.estadoGoogle) return error('Ese correo no está en el listado, no tiene claves y no se encontró en Google', 404);
   }
   const [claves, equipos, eventos] = await Promise.all([
-    todos(env.DB, 'SELECT id, nombre_mist, rol, vlan, creada, motivo, revocada, motivo_revocacion, equipos FROM claves WHERE correo = ? ORDER BY creada DESC LIMIT 50', correo),
+    todos(env.DB, 'SELECT id, nombre_mist, rol, vlan, creada, motivo, revocada, motivo_revocacion, equipos, red FROM claves WHERE correo = ? ORDER BY creada DESC LIMIT 50', correo),
     todos(env.DB, 'SELECT mac, clave_id, nombre, fabricante, modelo, familia, so, ap, primera, ultima FROM dispositivos WHERE correo = ? ORDER BY ultima DESC LIMIT 50', correo),
     todos(env.DB, 'SELECT cuando, actor, accion, detalle FROM eventos WHERE correo = ? ORDER BY cuando DESC LIMIT 30', correo),
   ]);
   let frase = null;
+  let fraseExtra = null;
   if (conFrase && s.activa) {
     const k = await obtenerClave(env, s.activa.id);
     frase = k ? k.passphrase || null : null;
+  }
+  if (conFrase && s.activaExtra) {
+    const k = await obtenerClave(env, s.activaExtra.id);
+    fraseExtra = k ? k.passphrase || null : null;
   }
   const hace20 = Date.now() - 20 * 60 * 1000;
   const extraHoy = await uno(env.DB, 'SELECT MAX(cuando) AS cuando FROM extras WHERE correo = ?', correo);
@@ -246,15 +251,18 @@ async function ficha(env, correo, conFrase) {
     ultimaExtra: extraHoy ? extraHoy.cuando : null,
     maxDispositivos: s.maxDispositivos,
     claveActiva: s.activa ? { id: s.activa.id, creada: s.activa.creada, nombreMist: s.activa.nombre_mist, frase } : null,
+    redExtra: s.extra ? { red: s.extra.red, vlan: s.extra.vlan, rolMist: s.extra.rolMist, maxDispositivos: s.extra.maxDispositivos } : null,
+    claveExtra: s.activaExtra ? { id: s.activaExtra.id, creada: s.activaExtra.creada, nombreMist: s.activaExtra.nombre_mist, red: s.activaExtra.red, frase: fraseExtra } : null,
     claves: claves.map((k) => ({
-      creada: k.creada, motivo: k.motivo, nombreMist: k.nombre_mist, rol: k.rol, vlan: k.vlan,
+      creada: k.creada, motivo: k.motivo, nombreMist: k.nombre_mist, rol: k.rol, vlan: k.vlan, red: k.red || env.MIST_SSID || 'Principal',
       equipos: k.equipos ? JSON.parse(k.equipos).map((t) => TIPOS_EQUIPO[t] || t).join(', ') : null,
       revocada: k.revocada, motivoRevocacion: k.motivo_revocacion, activa: !k.revocada,
     })),
     equipos: equipos.map((d) => ({
       mac: d.mac, nombre: d.nombre, fabricante: d.fabricante, modelo: d.modelo, familia: d.familia, so: d.so, ap: d.ap,
       primera: d.primera, ultima: d.ultima,
-      claveActual: !!(s.activa && d.clave_id === s.activa.id),
+      claveActual: !!((s.activa && d.clave_id === s.activa.id) || (s.activaExtra && d.clave_id === s.activaExtra.id)),
+      red: s.activaExtra && d.clave_id === s.activaExtra.id ? s.activaExtra.red : null,
       conectado: Date.parse(d.ultima) >= hace20,
     })),
     eventos: eventos.map((e) => ({ cuando: e.cuando, actor: e.actor, accion: e.accion, detalle: e.detalle ? JSON.parse(e.detalle) : null })),
@@ -276,6 +284,24 @@ async function accionFicha(env, cuerpo, actor) {
     return json({ ok: true, mensaje: 'Se le dio 1 clave nueva adicional para este trimestre.' });
   }
 
+  if (accion === 'revocar-extra') {
+    if (!s.activaExtra) return error('No tiene una clave activa en la red adicional');
+    await revocarClave(env, s.activaExtra.id, `Revocada por TI${motivo ? ': ' + motivo : ''}`, actor, correo);
+    return json({ ok: true, mensaje: `Clave de ${s.activaExtra.red} revocada.` });
+  }
+
+  if (accion === 'generar-extra') {
+    if (!s.permitido) return error('No se puede generar: la persona no está habilitada.');
+    if (!s.extra) return error('Su rol no tiene red adicional (configúrala en Roles).');
+    try {
+      const r = await crearClaveEstudiante(env, s, 'ti', actor, ['celular'], true);
+      return json({ ok: true, frase: r.frase, mensaje: `Clave de ${s.extra.red} generada. Entrégala a la persona.` });
+    } catch (e) {
+      if (e.estado) return error(e.message, e.estado);
+      throw e;
+    }
+  }
+
   if (accion === 'revocar') {
     if (!s.activa) return error('No tiene una clave activa');
     await revocarClave(env, s.activa.id, `Revocada por TI${motivo ? ': ' + motivo : ''}`, actor, correo);
@@ -289,6 +315,7 @@ async function accionFicha(env, cuerpo, actor) {
       correo, ahora, actor, motivo || null
     );
     if (s.activa) await revocarClave(env, s.activa.id, `Acceso bloqueado por TI${motivo ? ': ' + motivo : ''}`, actor, correo);
+    if (s.activaExtra) await revocarClave(env, s.activaExtra.id, `Acceso bloqueado por TI${motivo ? ': ' + motivo : ''}`, actor, correo);
     await registrarEvento(env.DB, { correo, actor, accion: 'bloqueo', detalle: { motivo } });
     return json({ ok: true, mensaje: 'Acceso bloqueado: no puede generar claves hasta que lo desbloquees.' });
   }
@@ -417,15 +444,23 @@ async function aplicarPerfil(env, cuerpo, actor) {
   const desde = String((cuerpo && cuerpo.desde) || '');
   const filas = await todos(
     env.DB,
-    'SELECT id, correo FROM claves WHERE revocada IS NULL AND perfil = ? AND id > ? ORDER BY id LIMIT 20',
+    'SELECT id, correo, red FROM claves WHERE revocada IS NULL AND perfil = ? AND id > ? ORDER BY id LIMIT 20',
     p.id, desde
   );
   const total = await uno(env.DB, 'SELECT COUNT(*) AS n FROM claves WHERE revocada IS NULL AND perfil = ?', p.id);
   const datos = esPersonal ? { max_usage: p.maxDispositivos, vlan_id: p.vlan, role: p.rolMist } : { max_usage: p.maxDispositivos };
+  const datosExtra = esPersonal && p.extra ? { max_usage: p.extra.maxDispositivos, vlan_id: p.extra.vlan, role: p.extra.rolMist } : null;
   const errores = [];
   const hechas = [];
+  const hechasExtra = [];
   for (const f of filas) {
     try {
+      if (f.red) {
+        if (!datosExtra) continue;
+        await actualizarClave(env, f.id, datosExtra);
+        hechasExtra.push(f.id);
+        continue;
+      }
       await actualizarClave(env, f.id, datos);
       hechas.push(f.id);
     } catch (e) {
@@ -439,9 +474,16 @@ async function aplicarPerfil(env, cuerpo, actor) {
       p.vlan, p.rolMist, JSON.stringify(hechas)
     );
   }
+  if (hechasExtra.length) {
+    await ejecutar(
+      env.DB,
+      'UPDATE claves SET vlan = ?, rol = ? WHERE id IN (SELECT value FROM json_each(?))',
+      datosExtra.vlan_id, datosExtra.role, JSON.stringify(hechasExtra)
+    );
+  }
   const siguiente = filas.length === 20 ? filas[filas.length - 1].id : null;
   if (!siguiente) await registrarEvento(env.DB, { actor, accion: 'aplicar-perfil', detalle: { perfil: p.id, ...datos } });
-  return json({ procesadas: hechas.length, errores, siguiente, total: total ? total.n : 0 });
+  return json({ procesadas: hechas.length + hechasExtra.length, errores, siguiente, total: total ? total.n : 0 });
 }
 
 async function probarGoogle(env, correo) {

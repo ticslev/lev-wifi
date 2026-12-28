@@ -87,7 +87,7 @@ export async function guardarAsignacion(env, c, actor, origen = 'manual') {
   );
   const d = describir(perfiles, v.perfil, v.nivel, v.paralelo);
   await registrarEvento(env.DB, { correo, actor, accion: 'asignar-rol', detalle: { perfil: v.perfil, curso: d.etiqueta, vlan: d.vlan } });
-  const activa = await uno(env.DB, 'SELECT perfil, rol FROM claves WHERE correo = ? AND revocada IS NULL LIMIT 1', correo);
+  const activa = await uno(env.DB, 'SELECT perfil, rol FROM claves WHERE correo = ? AND revocada IS NULL AND red IS NULL LIMIT 1', correo);
   const aviso = activa && (activa.perfil !== v.perfil || (d.rolMist && activa.rol !== d.rolMist))
     ? ' Su clave actual se creó con otro rol o curso: genera una nueva desde su ficha para que Mist use el rol y la VLAN nuevos.'
     : '';
@@ -119,7 +119,7 @@ export async function listarPersonas(env) {
     todos(env.DB, 'SELECT correo, nombre, nivel, paralelo FROM estudiantes'),
     todos(env.DB, 'SELECT correo, nombre, perfil, nivel, paralelo, origen, cuando, actor FROM asignaciones'),
     todos(env.DB, 'SELECT correo, nombre, unidad, estado FROM personal'),
-    todos(env.DB, 'SELECT correo, perfil, rol, vlan, creada, equipos FROM claves WHERE revocada IS NULL'),
+    todos(env.DB, 'SELECT correo, perfil, rol, vlan, creada, equipos FROM claves WHERE revocada IS NULL AND red IS NULL'),
     todos(env.DB, 'SELECT correo FROM bloqueos'),
     opcionesCurso(env),
   ]);
