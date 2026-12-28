@@ -24,6 +24,13 @@ propio.
 
 ---
 
+## Fase 9: listado de personal (AsistApp), resumen de Personas y cerrar sesión
+
+- **Listado de personal:** en Listado → «Listado de personal (AsistApp)» se sube el Excel de empleados tal como sale de AsistApp. La consola lo lee en el navegador y muestra las reglas cargo y departamento → rol (Docente → Profesor; Rectorado y Directivos → Directivo; el resto → Administrativo; cada regla se puede cambiar o marcar «No importar»). Solo se envían nombre, correo, cargo, departamento, MAC del celular de asistencia y si marca asistencia: **la cédula y el horario no salen del navegador**. Prioridad del rol: asignado a mano > listado de estudiantes > listado de personal > Google.
+- **Celular de asistencia:** la MAC de AsistApp se compara con los equipos vistos en la red adicional (LEV_MOVIL): coincide, otro celular o aún no se conecta.
+- **Resumen en Personas** con pestañas: Estudiantes (por nivel y por sección), Profesores (por departamento, claves de LEV y LEV_MOVIL), Directivos y administrativos, Todos.
+- **Cerrar sesión:** ícono junto al avatar en el portal (celular), en el menú lateral (computadora) y en la consola (cierra la sesión de Cloudflare Access).
+
 ## Fase 8: red adicional por rol (celular de asistencia en LEV_MOVIL)
 
 Cada rol del personal puede tener una **red adicional** con su propia clave (sección Roles: SSID, VLAN, rol de Mist y equipos). Configuración inicial:

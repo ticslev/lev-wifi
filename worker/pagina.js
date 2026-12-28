@@ -1,5 +1,6 @@
 import { CSS_ESTADISTICAS, HTML_ESTADISTICAS, JS_ESTADISTICAS } from './pagina-estadisticas.js';
 import { CSS_PERSONAS, HTML_PEDIDOS, HTML_PERSONAS, JS_PERSONAS } from './pagina-personas.js';
+import { CSS_PERSONAL, HTML_RESUMEN_PERSONAS, HTML_LISTADO_PERSONAL, JS_PERSONAL } from './pagina-personal.js';
 
 // Consola de TI. Todo lo que viene de Mist
 // (nombres de equipos, etc.) se muestra con textContent, nunca como HTML.
@@ -126,12 +127,15 @@ nav.lateral button[aria-pressed=true]{background:var(--morado);color:#fff;font-w
 nav.lateral button .chip,nav.lateral .insignia{margin-left:auto;background:#f5b82e;color:var(--morado-osc);border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700}
 nav.lateral .insignia.oculto{display:none}
 nav.lateral hr{border:0;height:1px;background:#3b2170;margin:10px 8px;width:auto}
-nav.lateral .quien-lat{margin-top:auto;padding:16px 8px 0;font-size:12px;color:#cbb8ff;word-break:break-all}
+nav.lateral .quien-lat{margin-top:auto;padding:16px 8px 0;font-size:12px;color:#cbb8ff;word-break:break-all;display:flex;flex-direction:column;gap:8px}
+nav.lateral .salir-lat{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #4b2d86;color:#fff;text-decoration:none;font-size:14px;font-weight:600;word-break:normal}
+nav.lateral .salir-lat:hover{background:#3b2170;color:#fff}
 .marco>main{flex:999 1 560px;min-width:0;max-width:none;margin:0;padding:28px 36px 48px;box-sizing:border-box}
 section{border-radius:18px;border-color:#e3d9fb}
-@media (max-width:820px){nav.lateral{max-width:none;flex-direction:row;flex-wrap:wrap;align-self:auto}nav.lateral button{width:auto}nav.lateral hr,nav.lateral .quien-lat{display:none}.marco>main{padding:20px 14px 40px}}
+@media (max-width:820px){nav.lateral{max-width:none;flex-direction:row;flex-wrap:wrap;align-self:auto}nav.lateral button{width:auto}nav.lateral hr{display:none}nav.lateral .quien-lat{margin:0;padding:0;flex-direction:row;align-items:center}nav.lateral .quien-lat small{display:none}.marco>main{padding:20px 14px 40px}}
 ${CSS_ESTADISTICAS}
 ${CSS_PERSONAS}
+${CSS_PERSONAL}
 .oculto{display:none !important}
 </style>
 </head>
@@ -150,7 +154,7 @@ ${CSS_PERSONAS}
 <button type="button" data-grupo="grupoRoles" aria-pressed="false">Roles</button>
 <button type="button" data-grupo="grupoListado" aria-pressed="false">Listado</button>
 <button type="button" data-grupo="grupoClaves" aria-pressed="false">Claves y pruebas</button>
-<div class="quien-lat"><small id="quien">Cargando…</small></div>
+<div class="quien-lat"><small id="quien">Cargando…</small><a class="salir-lat" href="/cdn-cgi/access/logout"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg>Cerrar sesión</a></div>
 </nav>
 <main>
 <section id="estado" class="aviso oculto"></section>
@@ -171,6 +175,7 @@ ${HTML_ESTADISTICAS}
 </div>
 
 <div id="grupoFicha" class="grupo oculto">
+${HTML_RESUMEN_PERSONAS}
 ${HTML_PEDIDOS}
 <section>
 <div class="fila"><h2>Buscar persona</h2><button id="sincronizar" type="button">Actualizar equipos desde Mist</button></div>
@@ -223,6 +228,7 @@ ${HTML_PERSONAS}
 </div>
 <div id="retiros" class="nueva oculto"><p id="retirosTexto"></p><button id="revocarRetiros" type="button">Revocar sus claves ahora</button></div>
 </section>
+${HTML_LISTADO_PERSONAL}
 </div>
 
 <div id="grupoClaves" class="grupo oculto">
@@ -717,7 +723,7 @@ ${HTML_PERSONAS}
       var g = f.estadoGoogle ? 'Google: ' + (f.estadoGoogle === 'activo' ? 'unidad ' + (f.unidad || '/') : 'cuenta ' + f.estadoGoogle) : 'Sin datos de Google todavía';
       c.appendChild(el('p', 'vacio', g));
     }
-    var ORIGEN_FICHA = { listado: 'Su rol sale del listado de estudiantes.', manual: 'Rol asignado a mano por TI' + '.', google: 'Su rol sale de su unidad de Google.' };
+    var ORIGEN_FICHA = { listado: 'Su rol sale del listado de estudiantes.', manual: 'Rol asignado a mano por TI' + '.', google: 'Su rol sale de su unidad de Google.', personal: 'Su rol sale del listado de personal (AsistApp)' + (f.departamento ? ' · ' + f.departamento : '') + '.' };
     c.appendChild(el('p', 'vacio', f.origen ? ORIGEN_FICHA[f.origen] : 'No tiene rol: asígnale uno con «Cambiar rol o curso».'));
     if (f.bloqueo) c.appendChild(el('p', 'vacio', 'Bloqueado el ' + fechaIso(f.bloqueo.cuando) + ' por ' + (f.bloqueo.actor || 'TI') + (f.bloqueo.motivo ? ': ' + f.bloqueo.motivo : '')));
 
@@ -1096,6 +1102,7 @@ ${HTML_PERSONAS}
     return Promise.all([cargarClaves(), cargarClientes()]);
   }).catch(function(e){ mostrarError(e.message); });
 ${JS_PERSONAS}
+${JS_PERSONAL}
 ${JS_ESTADISTICAS}
 })();
 </script>

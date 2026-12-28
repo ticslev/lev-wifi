@@ -49,11 +49,11 @@ export const HTML_PERSONAS = String.raw`
 <div class="filtros-personas">
 <label class="crece">Buscar<input id="perBuscar" type="search" placeholder="Nombre o correo" autocomplete="off"></label>
 <label>Rol<select id="perRol"><option value="">Todos</option><option value="estudiante">Estudiante</option><option value="profesor">Profesor</option><option value="directivo">Directivo</option><option value="administrativo">Administrativo</option><option value="sin">Sin rol</option></select></label>
-<label>Curso<select id="perCurso"><option value="">Todos</option></select></label>
-<label>Origen<select id="perOrigen"><option value="">Todos</option><option value="listado">Listado</option><option value="manual">Asignado por TI</option><option value="google">Google</option></select></label>
+<label>Curso o departamento<select id="perCurso"><option value="">Todos</option></select></label>
+<label>Origen<select id="perOrigen"><option value="">Todos</option><option value="listado">Listado</option><option value="manual">Asignado por TI</option><option value="personal">Listado de personal</option><option value="google">Google</option></select></label>
 <label>Clave<select id="perClave"><option value="">Todas</option><option value="activa">Activa</option><option value="sin-clave">Sin clave</option><option value="bloqueada">Bloqueada</option></select></label>
 </div>
-<div class="tabla"><table class="t ancha"><thead><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Curso</th><th scope="col">VLAN</th><th scope="col">Rol en Mist</th><th scope="col">Origen</th><th scope="col">Clave</th><th scope="col">Acciones</th></tr></thead><tbody id="perTabla"></tbody></table></div>
+<div class="tabla"><table class="t ancha"><thead><tr><th scope="col">Persona</th><th scope="col">Rol</th><th scope="col">Curso o departamento</th><th scope="col">VLAN</th><th scope="col">Rol en Mist</th><th scope="col">Origen</th><th scope="col">Clave</th><th scope="col">Celular de asistencia</th><th scope="col">Acciones</th></tr></thead><tbody id="perTabla"></tbody></table></div>
 <button type="button" id="perMas" class="mas oculto">Ver más personas</button>
 </section>
 `;
@@ -62,7 +62,8 @@ export const JS_PERSONAS = String.raw`
   // ======================= Personas y roles =======================
   var datosPersonas = null, perVisibles = 100, verTodosPedidos = false;
   function resultado(texto){ var r = $('regResumen'); r.textContent = texto; r.classList.remove('oculto'); }
-  var ORIGEN = { listado: 'Listado', manual: 'Asignado por TI', google: 'Google' };
+  var ORIGEN = { listado: 'Listado', manual: 'Asignado por TI', google: 'Google', personal: 'Listado de personal' };
+  var CELULAR = { coincide: ['Coincide con AsistApp', 'ok'], distinto: ['Otro celular', 'mal'], 'sin-conexion': ['Aún no se conecta', 'gris'], conectado: ['Conectado', 'ok'] };
   var ESTADO_CLAVE = { activa: ['Activa', 'ok'], 'sin-clave': ['Sin clave', 'gris'], bloqueada: ['Bloqueada', 'mal'] };
 
   function opcionesNivel(sel, valor){
@@ -129,11 +130,12 @@ export const JS_PERSONAS = String.raw`
       var sc = $('perCurso'), actual = sc.value; sc.textContent = '';
       var op0 = el('option', null, 'Todos'); op0.value = ''; sc.appendChild(op0);
       var cursos = {};
-      d.personas.forEach(function(p){ if (p.curso) cursos[p.curso] = 1; });
+      d.personas.forEach(function(p){ if (p.curso) cursos[p.curso] = 1; if (p.departamento) cursos[p.departamento] = 1; });
       Object.keys(cursos).sort(function(a, b){ return a.localeCompare(b, 'es', { numeric: true }); }).forEach(function(c){ var op = el('option', null, c); op.value = c; sc.appendChild(op); });
       sc.value = cursos[actual] ? actual : '';
       marcarPedidos(d.pedidosPendientes);
       pintarPersonas();
+      pintarResumenPersonas();
     }).catch(function(e){ mostrarError(e.message); });
   }
   function filtradas(){
@@ -141,7 +143,7 @@ export const JS_PERSONAS = String.raw`
     return datosPersonas.personas.filter(function(p){
       return (!q || (p.nombre + ' ' + p.correo).toLowerCase().indexOf(q) >= 0) &&
         (!rol || (rol === 'sin' ? !p.perfil : p.perfil === rol)) &&
-        (!curso || p.curso === curso) && (!origen || p.origen === origen) && (!clave || p.clave === clave);
+        (!curso || p.curso === curso || p.departamento === curso) && (!origen || p.origen === origen) && (!clave || p.clave === clave);
     });
   }
   function pintarPersonas(){
@@ -149,7 +151,7 @@ export const JS_PERSONAS = String.raw`
     var lista = filtradas();
     $('numPersonas').textContent = nf(lista.length);
     var tb = $('perTabla'); tb.textContent = '';
-    if (!lista.length) { var tr = el('tr'), td = el('td', 'vacio-stats', 'No hay personas con estos filtros.'); td.colSpan = 8; tr.appendChild(td); tb.appendChild(tr); }
+    if (!lista.length) { var tr = el('tr'), td = el('td', 'vacio-stats', 'No hay personas con estos filtros.'); td.colSpan = 9; tr.appendChild(td); tb.appendChild(tr); }
     lista.slice(0, perVisibles).forEach(function(p){
       var acc = el('span'), bF = el('button', null, 'Ficha'), bC = el('button', null, 'Cambiar rol');
       bF.type = 'button'; bC.type = 'button';
@@ -174,11 +176,12 @@ export const JS_PERSONAS = String.raw`
       fila(tb, [
         { texto: p.nombre, sub: p.correo },
         { texto: p.perfilNombre, sub: p.perfil && !p.habilitado ? 'No habilitado' : null },
-        p.curso || '—',
+        { texto: p.curso || p.departamento || '—', sub: p.departamento && p.cargo ? p.cargo : null },
         p.vlan == null ? '—' : String(p.vlan),
         { texto: p.rolMist || '—', clase: 'mono' },
         { texto: ORIGEN[p.origen], sub: p.detalleOrigen },
         { nodo: celClave },
+        p.celular ? { nodo: chip(CELULAR[p.celular][0], CELULAR[p.celular][1]) } : (p.asistencia ? 'Sin clave de asistencia' : '—'),
         { nodo: acc, clase: 'acc' },
       ], { cabecera: true, clase: p.perfil ? null : 'mal' });
     });
@@ -190,8 +193,8 @@ export const JS_PERSONAS = String.raw`
   $('perMas').addEventListener('click', function(){ perVisibles += 100; pintarPersonas(); });
   $('personasCsv').addEventListener('click', function(){
     if (!datosPersonas) return;
-    var filas = [['Nombre', 'Correo', 'Rol', 'Curso', 'VLAN', 'Rol en Mist', 'Origen', 'Detalle', 'Clave']];
-    filtradas().forEach(function(p){ filas.push([p.nombre, p.correo, p.perfilNombre, p.curso, p.vlan, p.rolMist, ORIGEN[p.origen], p.detalleOrigen, ESTADO_CLAVE[p.clave][0]]); });
+    var filas = [['Nombre', 'Correo', 'Rol', 'Curso', 'Departamento', 'Cargo', 'VLAN', 'Rol en Mist', 'Origen', 'Detalle', 'Clave', 'Marca asistencia', 'Celular de asistencia']];
+    filtradas().forEach(function(p){ filas.push([p.nombre, p.correo, p.perfilNombre, p.curso, p.departamento, p.cargo, p.vlan, p.rolMist, ORIGEN[p.origen], p.detalleOrigen, ESTADO_CLAVE[p.clave][0], p.asistencia == null ? '' : (p.asistencia ? 'Sí' : 'No'), p.celular ? CELULAR[p.celular][0] : '']); });
     descargarCsv('wifi-lev-personas.csv', filas);
   });
 

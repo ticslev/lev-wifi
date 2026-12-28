@@ -51,9 +51,14 @@ export async function situacion(env, correo, nombreSesion = null) {
     origen = 'manual';
   } else {
     est = await uno(env.DB, 'SELECT nombre, nivel, paralelo FROM estudiantes WHERE correo = ?', correo);
+    const pl = est ? null : await uno(env.DB, 'SELECT nombre, perfil, departamento FROM personal_listado WHERE correo = ?', correo);
     if (est) {
       perfil = perfiles.estudiante;
       origen = 'listado';
+    } else if (pl && perfiles[pl.perfil]) {
+      perfil = perfiles[pl.perfil];
+      origen = 'personal';
+      pers = { nombre: pl.nombre, unidad: null, estado: null, departamento: pl.departamento };
     } else {
       pers = await datosPersonal(env, correo);
       perfil = pers && pers.estado === 'activo' ? perfilPorUnidad(perfiles, pers.unidad) : null;
@@ -100,6 +105,7 @@ export async function situacion(env, correo, nombreSesion = null) {
     etiqueta: curso || (perfil ? perfil.nombre : null),
     curso,
     unidad: pers ? pers.unidad : null,
+    departamento: pers && pers.departamento ? pers.departamento : null,
     estadoGoogle: pers ? pers.estado : null,
     maxDispositivos: lim.maxDispositivos,
     limite: lim.limiteClaves + (extras ? extras.n : 0),
@@ -258,6 +264,7 @@ export async function revisarPersonal(env, actor = 'automático') {
     `SELECT c.id, c.correo, c.perfil FROM claves c LEFT JOIN personal p ON p.correo = c.correo
       WHERE c.revocada IS NULL AND c.perfil <> 'estudiante' AND (p.verificado IS NULL OR p.verificado < ?)
         AND c.correo NOT IN (SELECT correo FROM asignaciones)
+        AND c.correo NOT IN (SELECT correo FROM personal_listado)
       LIMIT 5`,
     hace12
   );

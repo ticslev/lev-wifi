@@ -182,6 +182,18 @@ const ESQUEMA = [
     atendido_por TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS pedidos_acceso_estado ON pedidos_acceso (estado, cuando)`,
+  // Listado de personal importado desde AsistApp (sin cédula ni horario).
+  // Su rol manda sobre la unidad de Google, no sobre el asignado a mano.
+  `CREATE TABLE IF NOT EXISTS personal_listado (
+    correo TEXT PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    cargo TEXT,
+    departamento TEXT,
+    perfil TEXT NOT NULL,
+    mac TEXT,
+    asistencia INTEGER NOT NULL DEFAULT 0,
+    importado TEXT NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS pedidos_acceso_correo ON pedidos_acceso (correo, cuando)`,
   `CREATE INDEX IF NOT EXISTS dispositivos_ultima ON dispositivos (ultima)`,
 ];

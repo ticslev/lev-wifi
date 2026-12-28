@@ -224,7 +224,10 @@ nav.inferior{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:m
 nav.inferior a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;text-decoration:none;color:var(--suave);font-size:11px;font-weight:600}
 nav.inferior a[aria-current=page]{color:var(--morado);font-weight:700}
 @media (min-width:600px) and (max-width:899px){.app{box-shadow:0 0 0 1px var(--borde)}}
-.nav-marca,nav.inferior a.nav-cuenta{display:none}
+.nav-marca,nav.inferior a.nav-cuenta,nav.inferior a.nav-salir{display:none}
+.arriba-der{display:flex;align-items:center;gap:8px;flex:none}
+.salir-ico{width:44px;height:44px;border-radius:50%;border:1px solid var(--borde);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--osc)}
+.salir-ico:hover{color:var(--rojo)}
 .tipos-caja{display:flex;flex-direction:column;gap:8px}
 .tipos-caja>span{font-size:13px;font-weight:700;color:var(--osc)}
 .tipos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
@@ -253,7 +256,9 @@ nav.inferior a[aria-current=page]{background:#efe7ff}
 .nav-marca img{width:52px;height:33px;object-fit:contain}
 .nav-marca small{display:block;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
 .nav-marca span{font-size:15px;font-weight:700;color:var(--osc)}
-nav.inferior a.nav-cuenta{display:flex;margin-top:auto;min-height:68px;padding:12px 10px}
+nav.inferior a.nav-salir{display:flex;margin-top:auto;color:var(--suave)}
+nav.inferior a.nav-salir:hover{color:var(--rojo);background:#fdecea}
+nav.inferior a.nav-cuenta{display:flex;min-height:68px;padding:12px 10px}
 nav.inferior a.nav-cuenta .avatar{width:38px;height:38px;font-size:15px}
 .nav-persona{display:flex;flex-direction:column;min-width:0}
 .nav-persona b{font-size:13px;color:var(--osc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -263,7 +268,7 @@ nav.inferior a.nav-cuenta .avatar{width:38px;height:38px;font-size:15px}
 h1{font-size:28px}
 .app.con-nav .cabecera .volver{display:none}
 .tarjeta{padding:22px;border-radius:20px}
-#vista-inicio .saludo .avatar{display:none}
+#vista-inicio .saludo .arriba-der{display:none}
 #conClave{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px 28px;align-items:start}
 #conClave .clave-fila{display:contents}
 #conClave .qr{width:200px;height:200px;grid-column:1;grid-row:1/span 3}
@@ -875,7 +880,7 @@ ${CELULAR_WIFI}
 <section id="vista-inicio" class="vista oculto">
 <div class="saludo">
 <div><h1 class="t-saludo">Hola</h1><span class="chip t-curso"></span></div>
-<a class="avatar t-inicial" href="#cuenta" aria-label="Mi cuenta">?</a>
+<div class="arriba-der"><a class="avatar t-inicial" href="#cuenta" aria-label="Mi cuenta">?</a><a class="salir-ico" href="/auth/salir" aria-label="Cerrar sesión" title="Cerrar sesión">${icono('salir')}</a></div>
 </div>
 <div id="avisoTi" class="aviso-ti oculto" role="status">${icono('aviso')}<span><b>Aviso de TI:</b> <span id="avisoTexto"></span></span></div>
 <p id="sinPermiso" class="nota oculto"></p>
@@ -1034,6 +1039,7 @@ ${encabezado('Mi cuenta')}
 <a href="#equipos" data-vista="equipos">${icono('telefono')}Equipos</a>
 <a href="#guias" data-vista="guias">${icono('guia')}Guías</a>
 <a href="#ayuda" data-vista="ayuda">${icono('ayuda')}Ayuda</a>
+<a class="nav-salir" href="/auth/salir">${icono('salir')}Cerrar sesión</a>
 <a class="nav-cuenta" href="#cuenta" data-vista="cuenta"><span class="avatar t-inicial">?</span><span class="nav-persona"><b class="t-nombre"></b><small class="t-correo"></small></span></a>
 </nav>
 </div>

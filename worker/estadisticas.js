@@ -200,10 +200,11 @@ export async function estadisticasGenerales(env, url) {
     tipoRol[id] = t ? TIPOS_EQUIPO[t[0]] : null;
   }
   const habilitadosEst = estudiantes.filter((e) => reglaDe(e.nivel)).length;
-  const conocidos = contar(personal, (p) => {
-    const perfil = perfilPorUnidad(perfiles, p.unidad);
-    return perfil ? perfil.id : null;
-  });
+  const perfilDe = new Map();
+  for (const p of personal) { const x = perfilPorUnidad(perfiles, p.unidad); if (x) perfilDe.set(p.correo, x.id); }
+  for (const p of await todos(env.DB, 'SELECT correo, perfil FROM personal_listado')) perfilDe.set(p.correo, p.perfil);
+  for (const a of await todos(env.DB, "SELECT correo, perfil FROM asignaciones WHERE perfil <> 'estudiante'")) perfilDe.set(a.correo, a.perfil);
+  const conocidos = contar([...perfilDe.values()], (x) => x);
   const roles = Object.values(perfiles).map((p) => {
     const esInv = p.id === 'invitado';
     const total = p.id === 'estudiante' ? habilitadosEst : esInv ? (inv.pedidos || 0) : (conocidos.get(p.id) || 0);
@@ -317,8 +318,11 @@ export async function estadisticasGrupo(env, url) {
     const pers = await todos(env.DB, "SELECT correo, nombre, unidad FROM personal WHERE estado = 'activo'");
     const asig = await todos(env.DB, 'SELECT correo, nombre, perfil FROM asignaciones');
     const manual = new Map(asig.map((a) => [a.correo, a]));
-    personas = pers.filter((p) => { if (manual.has(p.correo)) return false; const x = perfilPorUnidad(perfiles, p.unidad); return x && x.id === perfilId; })
+    const listado = await todos(env.DB, 'SELECT correo, nombre, perfil FROM personal_listado');
+    const enListado = new Set(listado.map((p) => p.correo));
+    personas = pers.filter((p) => { if (manual.has(p.correo) || enListado.has(p.correo)) return false; const x = perfilPorUnidad(perfiles, p.unidad); return x && x.id === perfilId; })
       .map((p) => ({ correo: p.correo, nombre: p.nombre || p.correo, unidad: p.unidad }))
+      .concat(listado.filter((p) => p.perfil === perfilId && !manual.has(p.correo)).map((p) => ({ correo: p.correo, nombre: p.nombre })))
       .concat(asig.filter((a) => a.perfil === perfilId).map((a) => ({ correo: a.correo, nombre: a.nombre || a.correo })));
     grupo = perfil.rolMist;
   }

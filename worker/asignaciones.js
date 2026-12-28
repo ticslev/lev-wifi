@@ -114,7 +114,7 @@ export async function apiAsignaciones(request, env, url, actor) {
 
 // Todas las personas conocidas: listado, asignaciones y personal visto en Google.
 export async function listarPersonas(env) {
-  const [perfiles, estudiantes, asignaciones, personal, activas, bloqueos, opciones] = await Promise.all([
+  const [perfiles, estudiantes, asignaciones, personal, activas, bloqueos, opciones, listadoPersonal, extras, equiposExtra] = await Promise.all([
     leerPerfiles(env),
     todos(env.DB, 'SELECT correo, nombre, nivel, paralelo FROM estudiantes'),
     todos(env.DB, 'SELECT correo, nombre, perfil, nivel, paralelo, origen, cuando, actor FROM asignaciones'),
@@ -122,11 +122,19 @@ export async function listarPersonas(env) {
     todos(env.DB, 'SELECT correo, perfil, rol, vlan, creada, equipos FROM claves WHERE revocada IS NULL AND red IS NULL'),
     todos(env.DB, 'SELECT correo FROM bloqueos'),
     opcionesCurso(env),
+    todos(env.DB, 'SELECT correo, nombre, cargo, departamento, perfil, mac, asistencia FROM personal_listado'),
+    todos(env.DB, 'SELECT id, correo FROM claves WHERE revocada IS NULL AND red IS NOT NULL'),
+    todos(env.DB, `SELECT d.correo, d.mac FROM dispositivos AS d JOIN claves AS c ON c.id = d.clave_id
+                    WHERE c.revocada IS NULL AND c.red IS NOT NULL`),
   ]);
   const mapa = new Map();
   for (const p of personal) {
     const perfil = p.estado === 'activo' ? perfilPorUnidad(perfiles, p.unidad) : null;
     mapa.set(p.correo, { correo: p.correo, nombre: p.nombre || p.correo, perfil: perfil ? perfil.id : null, nivel: null, paralelo: null, origen: 'google', detalleOrigen: p.estado === 'activo' ? p.unidad : 'Cuenta ' + p.estado });
+  }
+  const datosPersonal = new Map(listadoPersonal.map((p) => [p.correo, p]));
+  for (const p of listadoPersonal) {
+    mapa.set(p.correo, { correo: p.correo, nombre: p.nombre, perfil: p.perfil, nivel: null, paralelo: null, origen: 'personal', detalleOrigen: p.cargo || null });
   }
   for (const e of estudiantes) {
     mapa.set(e.correo, { correo: e.correo, nombre: nombreBonito(e.nombre), perfil: 'estudiante', nivel: e.nivel, paralelo: e.paralelo, origen: 'listado', detalleOrigen: null });
@@ -142,13 +150,27 @@ export async function listarPersonas(env) {
     });
   }
   const claveDe = new Map(activas.map((k) => [k.correo, k]));
+  const conExtra = new Set(extras.map((k) => k.correo));
+  const macsExtra = new Map();
+  for (const d of equiposExtra) (macsExtra.get(d.correo) || macsExtra.set(d.correo, new Set()).get(d.correo)).add(d.mac);
   const bloq = new Set(bloqueos.map((b) => b.correo));
   const lista = [...mapa.values()].map((p) => {
     const d = p.perfil ? describir(perfiles, p.perfil, p.nivel, p.paralelo) : { etiqueta: 'Sin rol', vlan: null, rolMist: null };
     const k = claveDe.get(p.correo);
     const habilitado = p.perfil === 'estudiante' ? !!reglaDe(p.nivel) && perfilListo(perfiles.estudiante) : perfilListo(perfiles[p.perfil]);
+    const lp = datosPersonal.get(p.correo);
+    let celular = null;
+    if (conExtra.has(p.correo)) {
+      const vistos = macsExtra.get(p.correo);
+      celular = !vistos || !vistos.size ? 'sin-conexion' : lp && lp.mac ? (vistos.has(lp.mac) ? 'coincide' : 'distinto') : 'conectado';
+    }
     return {
       ...p,
+      departamento: lp ? lp.departamento : null,
+      cargo: lp ? lp.cargo : null,
+      asistencia: lp ? !!lp.asistencia : null,
+      claveExtra: conExtra.has(p.correo),
+      celular,
       perfilNombre: p.perfil ? perfiles[p.perfil].nombre : 'Sin rol',
       curso: p.perfil === 'estudiante' ? d.etiqueta : null,
       vlan: d.vlan,
@@ -159,7 +181,10 @@ export async function listarPersonas(env) {
     };
   }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   const pendientes = await uno(env.DB, "SELECT COUNT(*) AS n FROM pedidos_acceso WHERE estado = 'pendiente'");
-  return json({ personas: lista, opciones, pedidosPendientes: pendientes ? pendientes.n : 0 });
+  const resumenPerfiles = Object.fromEntries(Object.values(perfiles).map((p) => [p.id, {
+    nombre: p.nombre, vlan: p.id === 'estudiante' ? '94–98' : p.vlan, habilitado: perfilListo(p), extra: p.extra,
+  }]));
+  return json({ personas: lista, opciones, perfiles: resumenPerfiles, pedidosPendientes: pendientes ? pendientes.n : 0 });
 }
 
 // ---------- Pedidos de acceso ----------

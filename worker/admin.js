@@ -14,6 +14,7 @@ import { leerPerfiles, guardarPerfil, perfilPorUnidad, perfilListo, datosPersona
 import { googleConfigurado, unidadesGoogle } from './google.js';
 import { listarInvitados, atenderInvitado } from './invitados.js';
 import { actualizarClave } from './mist.js';
+import { estadoPersonal, importarPersonal } from './personal.js';
 import { apiAsignaciones, listarPersonas, listarPedidos, atenderPedido } from './asignaciones.js';
 import { estadisticasGenerales, estadisticasGrupo, estadisticasEquipos } from './estadisticas.js';
 import { dominio } from './auth.js';
@@ -240,6 +241,7 @@ async function ficha(env, correo, conFrase) {
     esEstudiante: !!s.nombreListado,
     unidad: s.unidad,
     estadoGoogle: s.estadoGoogle,
+    departamento: s.departamento,
     rol: s.rol || null,
     vlan: s.vlan ?? null,
     permitido: s.permitido,
@@ -561,6 +563,12 @@ export async function apiAdmin(request, env, url, correo) {
     return aviso(env, request, correo);
   }
   if (ruta === '/api/personas' && request.method === 'GET') return listarPersonas(env);
+  if (ruta === '/api/personal' && request.method === 'GET') return estadoPersonal(env);
+  if (ruta === '/api/personal' && request.method === 'POST') {
+    let cuerpo;
+    try { cuerpo = await request.json(); } catch { return error('Datos inválidos'); }
+    return importarPersonal(env, cuerpo, correo);
+  }
   if (ruta === '/api/asignaciones') return apiAsignaciones(request, env, url, correo);
   if (ruta === '/api/pedidos-acceso' && request.method === 'GET') return listarPedidos(env, url.searchParams.get('estado') === 'todos' ? 'todos' : 'pendiente');
   if (ruta === '/api/pedidos-acceso' && request.method === 'POST') {
