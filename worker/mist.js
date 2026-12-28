@@ -1,7 +1,7 @@
 // Cliente mínimo de la API de Juniper Mist.
 //
 // Variables y secretos:
-//   MIST_API      servidor de la API (p. ej. https://api.mist.com)
+//   MIST_API      servidor de la API (p. ej. https://api.ac2.mist.com, sin /api/v1)
 //   MIST_TOKEN    (secreto) token de API de Mist
 //   MIST_ORG_ID   ID de la organización
 //   MIST_SITE_ID  ID del sitio (para ver los clientes conectados)

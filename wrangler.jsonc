@@ -35,6 +35,6 @@
   "keep_vars": true,
   "vars": {
     // Servidor de la API de Mist según la región de tu organización.
-    "MIST_API": "https://api.mist.com"
+    "MIST_API": "https://api.ac2.mist.com"
   }
 }
