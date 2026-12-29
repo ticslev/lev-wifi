@@ -202,7 +202,17 @@ async function dispositivosDeClave(env, activa) {
   );
   const pendientes = [...declarados];
   const ahora = Date.now();
-  const lista = vistos.map((d) => {
+  // Un mismo equipo puede aparecer con dos MAC (la MAC privada cambia si se
+  // olvida la red): se muestra una sola vez, la conexión más reciente.
+  const unicos = [];
+  const vistosClave = new Set();
+  for (const d of vistos) {
+    const k = [d.nombre, d.fabricante, d.modelo].map((x) => String(x || '').toLowerCase()).join('|');
+    if (k !== '||' && vistosClave.has(k)) continue;
+    vistosClave.add(k);
+    unicos.push(d);
+  }
+  const lista = unicos.map((d) => {
     const tipo = tipoDeEquipo(d);
     const i = pendientes.indexOf(tipo);
     if (i >= 0) pendientes.splice(i, 1);
@@ -212,7 +222,8 @@ async function dispositivosDeClave(env, activa) {
       detalle: [d.nombre ? [d.fabricante, d.modelo || d.familia].filter(Boolean).join(' ') : null, soVisible(d.so)].filter(Boolean).join(' · '),
       conectado: ahora - Date.parse(d.ultima) < VEINTE_MIN,
       ultima: d.ultima,
-      declarado: i >= 0 || !declarados.length,
+      // «No lo elegiste» solo si el tipo no está entre los que eligió.
+      declarado: !declarados.length || declarados.includes(tipo),
     };
   });
   for (const tipo of pendientes) {
